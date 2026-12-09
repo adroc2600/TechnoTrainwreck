@@ -1,0 +1,37 @@
+# Private Digitone II preset records (keep library.js tracked)
+personal-library.js
+forge-sound-library*.json
+
+# Hardware captures, backups and exports
+*.syx
+*.mid
+*.midi
+*.dnpreset
+forge-*-report*.json
+forge-*-audit*.json
+forge-upload-error*.json
+forge-native-mismatch*.json
+*-mismatch.json
+TechnoForge-*.json
+TechnoTrainwreck-*.json
+TechnoForge-*-guide.html
+TechnoTrainwreck-*-guide.html
+
+# Local release archives may contain private presets
+*.zip
+
+# Local OS and tooling files
+.DS_Store
+__MACOSX/
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Additional local test fixtures and captures
+forge-*.json
+*-song.json
+*-muted.json
