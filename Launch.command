@@ -11,9 +11,9 @@ PID=$!
 trap 'kill "$PID" 2>/dev/null' EXIT INT TERM
 sleep 1
 if ! kill -0 "$PID" 2>/dev/null; then echo 'Port 8781 is in use. Close the other server or launch manually on a different port.'; read -r; exit 1; fi
-URL="http://localhost:$PORT/?v=0.92"
+URL="http://localhost:$PORT/?v=0.93"
 if ! open -a 'Google Chrome' "$URL" 2>/dev/null; then
   if ! open -a 'Microsoft Edge' "$URL" 2>/dev/null; then echo "Open $URL in Chrome or Edge (Safari does not support Web MIDI)."; fi
 fi
-echo "Techno Trainwreck 0.92 is running at $URL. Leave this Terminal window open. Control-C stops the server."
+echo "Techno Trainwreck 0.93 is running at $URL. Leave this Terminal window open. Control-C stops the server."
 wait "$PID"

@@ -4,7 +4,7 @@
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 0.92 · **Platform:** macOS / Chromium-based browser · **Status:** experimental, AI-assisted development
+**Current version:** 0.93 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -17,6 +17,10 @@ Some results may be useful. Others may fully justify the name. The generated mus
 The real value is in taking the generated patterns apart, understanding the synthesis and sequencing choices, changing the parameters on the instrument, and eventually building your own sounds and arrangements from scratch.
 
 **Generate. Audition. Cringe. Learn. Repeat.**
+
+## 0.93 — No-install browser launch
+
+Open `index.html` directly in desktop Chrome or Edge. A static HTTPS deployment (including GitHub Pages) is also supported by the app structure; no backend, build step, Python or account is required for the normal browser workflow. MIDI/SysEx permission, local storage and backup folder access depend on the browser and launch context. The optional macOS launcher remains available as a fallback. No private sound file is requested automatically: import a saved JSON library or a legacy `personal-library.js` explicitly (parsed as data, never executed). The 0.92 sound generation, arrangement and native write safeguards are unchanged.
 
 ## 0.92 — More variation, less scanning
 
@@ -70,13 +74,13 @@ The graphics are teaching illustrations, not measurements of the hardware's audi
 
 ## Requirements
 
-- macOS (the supplied launcher targets macOS).
-- Python 3 for the local HTTP server.
+- Desktop Chrome or Edge on a computer with USB MIDI access. The optional launcher targets macOS.
+- Python 3 only if using the optional local server/launcher.
 - Google Chrome or Microsoft Edge with Web MIDI and SysEx access. Safari is not supported for this MIDI workflow.
 - Elektron Digitone II and a USB data connection for hardware audition, preset scanning and native uploads.
 - Compatible preset records or an auditioned hardware kit for native sound assignment. The public release ships without private presets.
 
-Native write support is deliberately restricted in 0.92:
+Native write support is deliberately restricted in 0.93:
 
 | Digitone II firmware | Native write support |
 | --- | --- |
@@ -86,36 +90,47 @@ Native write support is deliberately restricted in 0.92:
 
 These are the firmware identities recognized by the current code, not a guarantee of safe operation. Do not downgrade your instrument for this project. Check the version on your hardware before uploading.
 
-## Installation
+## Installation / launch
 
-1. Download the project files or extract a release ZIP to a local folder.
-2. Close any previous Trainwreck/Forge server and browser tabs.
-3. Open `Launch.command` from the extracted folder. If Finder blocks the launcher or it is not executable, use Terminal in that folder:
+### Option A — Open directly (recommended first)
 
-   ```bash
-   bash Launch.command
-   ```
+1. Download and extract the ZIP, or clone the repository. Keep `index.html` and the accompanying JavaScript files together.
+2. Close older Trainwreck tabs and any running server.
+3. Open `index.html` in desktop Chrome or Edge (right-click → Open With if needed).
+4. Connect your Digitone II and grant MIDI/SysEx access when prompted. If the automatic detection fails, use **Connect / Scan again**.
 
-4. The launcher starts a local server and opens Chrome or Edge at <http://localhost:8781/?v=0.92>.
-5. Leave the Terminal window open while using the app. Press `Control-C` there to stop the server.
+No Python, Terminal or build step is needed. If local-file MIDI permissions, storage or backup-folder access fail, use Option B or a trusted HTTPS deployment. Browsers may treat each file path as a separate storage context; moving or updating the folder can lose access to cached data. Save your library as JSON before switching.
 
-Alternatively, from the application directory:
+### Option B — Optional localhost fallback (macOS)
+
+Double-click `Launch.command` (requires Python 3), or run this in the app folder:
 
 ```bash
-python3 server.py 8781
+bash Launch.command
 ```
 
-Then open <http://localhost:8781/> in Chrome or Edge. The server binds to the local loopback interface. No build step is required to launch the app.
+The launcher opens <http://localhost:8781/?v=0.93>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
-The developer interface is available at <http://localhost:8781/index_dev.html>. Close the production tab before opening it to avoid competing MIDI connections.
+### Option C — GitHub Pages (no installation for visitors)
+
+1. Commit the extracted project contents, including `.nojekyll` and `.gitignore`, at the repository root. Do **not** commit private presets, backups, captures or private ZIPs.
+2. On GitHub, open **Settings → Pages**, select **Deploy from a branch**, choose your published branch (usually `main`) and `/ (root)`, then save.
+3. When GitHub publishes the site, open the HTTPS URL shown in Pages settings in Chrome or Edge. Use the project site directly, not an embedded preview or iframe.
+4. Grant MIDI/SysEx permission for that site. Users scan or import their own sounds; their data is not bundled with the site. No server code or credentials are needed. The app has no cloud upload service for presets or songs.
+
+All application assets use relative paths so the project can be served from a repository subdirectory. Review any hosted version before granting hardware access; never grant MIDI permissions to an untrusted copy. Physical hardware communication on GitHub Pages has not been verified.
+
+The developer interface is `index_dev.html` alongside the production page in any launch mode. Close the production tab first to avoid competing MIDI connections.
+
+**Storage and safety:** File URLs, localhost and HTTPS have different browser permissions and storage. GitHub Pages project paths on the same host share an origin; they are not isolated storage namespaces. Export/import your sound library when switching. Captured kits, role overrides and upload-recovery state do not automatically migrate. Resolve any interrupted upload in its original browser context before switching launch methods; back up your project first. Use only a disposable hardware project.
 
 ## First connection: your sound library
 
 No private presets are included. On a fresh browser profile, connect the Digitone II over USB and allow MIDI/SysEx access. The default native-seeded mode automatically scans the current project's 128 pattern kits (read only), then checks +Drive sound banks if any roles remain uncovered. Save your project and stop playback before connecting. If coverage is insufficient, load a factory/demo project if available or import compatible sounds, then use **Scan again**. Return to a disposable scratch project before uploading.
 
 - Scans cache preset records locally in browser storage (`forge-library-v1`). They do not write `personal-library.js` or upload records to a cloud service.
-- **Save sound library** downloads `forge-sound-library.json`; **Import presets / library** restores a compatible JSON export. Keep your backup private. The cache belongs to the browser profile and local origin (port 8781); clearing site data removes it.
-- `library.js` is application code and must stay in the repository. `personal-library.js` is an optional manually supplied local preset bundle, not a scan output. The included local server returns an empty JavaScript response when it is absent, so a clean install has no missing-script error.
+- **Save sound library** downloads `forge-sound-library.json`; **Import presets / library** restores a compatible JSON export. Keep your backup private. The cache belongs to the browser profile and launch origin/path; clearing site data removes it.
+- `library.js` is application code and must stay in the repository. `personal-library.js` is a legacy optional local preset bundle, not a scan output. Select it through **Import presets / library** if you have one. Only the literal `window.ForgePersonalLibrary` JSON array is accepted; no JavaScript is executed. It is never automatically requested or required, even on localhost.
 - `.gitignore` excludes private preset bundles, library JSON, exports, hardware backups, and release ZIPs. It does not remove files already committed to Git history. Review diagnostics and generated files before publishing.
 
 ## Important hardware warning
@@ -188,7 +203,7 @@ See `RESEARCH.md` for implementation context and research limitations, and `Sour
 
 ### Developer notes
 
-The app is built with HTML, CSS and JavaScript, served locally by Python 3. Browser MIDI is used for hardware communication. The main areas are:
+The app is built with HTML, CSS and JavaScript and runs directly from files or a static HTTPS site. Python 3 is only for the optional localhost server. Browser MIDI is used for hardware communication. The main areas are:
 
 | File | Purpose |
 | --- | --- |
@@ -220,7 +235,7 @@ node source-patch-report-test.js
 
 The browser workflow test also accepts this environment variable (requires Python Playwright and Chromium); hardware-report and mismatch tests require their specific capture JSON as a command-line argument. Do not commit any of those fixtures.
 
- The full private test environment is not necessarily reproducible from a public distribution. The 0.92 release changes musical generation and cache reuse while retaining native transfer safeguards; software regression checks do not substitute for safe hardware audition.
+The full private test environment is not necessarily reproducible from a public distribution. The 0.93 release changes launch and library import behavior, not the musical generation or native encoder. Run `python3 launch-test.py` with Playwright/Chromium installed for the direct-file and simulated static HTTPS smoke tests. If navigation is blocked in your test environment, `python3 launch-test.py --inline` exercises script order, offline generation and library import/export without testing URL-origin behavior. Software regression checks do not substitute for safe hardware audition.
 
 ## Feedback
 
