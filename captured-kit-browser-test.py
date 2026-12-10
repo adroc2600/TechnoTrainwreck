@@ -24,7 +24,7 @@ pre='''<script>window.testStore={};Object.defineProperty(window,'localStorage',{
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('TRAINWRECK_CHROMIUM') or shutil.which('chromium') or None,args=['--no-sandbox'])
     page=b.new_page(); errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
-    page.set_content(pre+html,wait_until='load');page.wait_for_function("!document.querySelector('#captureKit').disabled")
+    page.set_content(pre+html,wait_until='load');page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#applySource').disabled")
     assert page.evaluate('mock.reads.length')==0
     assert not page.locator('#nativeAuto').is_disabled()
     page.locator('#kitSlot').fill('B07');page.locator('#generate').click()
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     assert page.evaluate('mock.reads')==[22] and page.evaluate('mock.writes')==0
     page.locator('#kitSlot').fill('A01');page.locator('#generate').click();page.wait_for_function("song.capturedSource?.slot==='A01'");page.locator('#quickUpload').click();assert 'outside the source' in page.locator('#operationStatus').inner_text();assert page.evaluate('mock.writes')==0
     page.locator('#kitSlot').fill('B08');page.locator('#generate').click();page.wait_for_function("song.capturedSource?.slot==='B08'");assert page.evaluate('mock.reads')==[22,0,23]
-    page.locator('#captureKit').click();page.wait_for_function('mock.reads.length===4 && !document.querySelector("#generate").disabled');assert page.evaluate('mock.reads')==[22,0,23,23]
+    page.locator('#applySource').click();page.wait_for_function('mock.reads.length===4 && !document.querySelector("#generate").disabled');assert page.evaluate('mock.reads')==[22,0,23,23]
     page.locator('#scMakeup').evaluate("e=>{e.value=24;e.dispatchEvent(new Event('input'))}");assert page.evaluate('song.sidechain.makeup')==24
     assert not errors,errors
     print('PASS: no scan, automatic one-slot capture, local assignment, fixed sounds and new seed, missing genre blocks upload, saved kit restored, zero writes')

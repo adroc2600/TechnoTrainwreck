@@ -2,9 +2,10 @@
 // Rebuild sound settings from a clean, deterministic baseline, then restore the
 // current composition. Do not run a generator over the user's edited notes.
 (function(root){
-function swap(current,assign){
+function swap(current,assign,{soundSeed}={}){
  const F=root.Forge||(typeof require==='function'?require('./engine'):null);
  const next=F.generate({genre:current.genre,bpm:current.bpm,bars:current.bars,complexity:current.complexity,swing:current.swing,seed:current.seed});
+ if(soundSeed!==undefined){if(!Number.isInteger(soundSeed)||soundSeed<0||soundSeed>0xffffffff)throw Error('Invalid sound seed');next.soundSeed=soundSeed;}
  assign(next); // Throws before touching the current song if a source is unavailable.
  const clean=notes=>structuredClone(notes||[]).map(n=>{delete n.cutoffLock;return n;});
  const withLocks=(notes,reference)=>{const locks=new Map((reference||[]).filter(n=>Number.isInteger(n.cutoffLock)).map(n=>[n.step,n.cutoffLock]));return clean(notes).map(n=>{if(locks.has(n.step))n.cutoffLock=locks.get(n.step);return n;});};
@@ -24,5 +25,19 @@ function swap(current,assign){
  next.soundSourceSwap=true;
  return next;
 }
-root.ForgeSourceSwitch={swap};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
+// Reroll the palette independently of the composition. Try a few seeds if a
+// limited compatible library happens to select the exact same sound records.
+function reroll(current,assign,nextSeed){
+ const palette=s=>JSON.stringify(s.tracks.map(t=>t.presetBytes||t.recipe||null));
+ const before=palette(current);let next,seed=(nextSeed()>>>0);const previous=current.soundSeed??current.seed;
+ if(seed===previous)seed=(seed+1)>>>0;
+ for(let i=0;i<6;i++){
+   if(seed===previous)seed=(seed+1)>>>0;
+   next=swap(current,assign,{soundSeed:seed});
+   if(palette(next)!==before)return {song:next,changed:true};
+   seed=(seed+0x9e3779b9)>>>0;
+ }
+ return {song:next,changed:false};
+}
+root.ForgeSourceSwitch={swap,reroll};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
 })(typeof window!=='undefined'?window:globalThis);

@@ -24,7 +24,7 @@ pre='''<script>window.testStore={};Object.defineProperty(window,'localStorage',{
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('TRAINWRECK_CHROMIUM') or shutil.which('chromium') or None,args=['--no-sandbox'])
     page=b.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    page.set_content(pre+html,wait_until='load');page.wait_for_function("!document.querySelector('#captureKit').disabled")
+    page.set_content(pre+html,wait_until='load');page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#applySource').disabled")
     assert page.evaluate("song.designMethod==='native-seeded'")
     page.evaluate("song.sections[0].notes[0][0].vel=37;muted.add(5);render()")
     composition="JSON.stringify([song.seed,song.root,song.sections.map(s=>[s.loops,s.tracks,s.notes.map(ns=>ns.map(({cutoffLock,...n})=>n))]),[...muted]])"
@@ -35,6 +35,11 @@ with sync_playwright() as pw:
     assert page.evaluate(composition)==before
     assert page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')!=initial
     assert page.evaluate('mock.reads.length===0 && mock.writes===0')
+    assert page.locator('#applySource').inner_text()=='Load different existing presets'
+    old=page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')
+    page.locator('#applySource').click()
+    assert page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')!=old
+    assert page.evaluate(composition)==before
     page.locator('#soundSource').select_option('captured')
     assert 'Selected source not applied' in page.locator('#sourceState').inner_text()
     page.locator('#quickUpload').click()
@@ -47,12 +52,17 @@ with sync_playwright() as pw:
     page.locator('#soundSource').select_option('designed')
     assert page.evaluate("song.designMethod==='native-seeded'")
     assert page.evaluate(composition)==before
-    assert page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')==initial
+    assert page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')!=initial
+    assert page.locator('#applySource').inner_text()=='Generate different patches'
+    old=page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')
+    page.locator('#applySource').click()
+    assert page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')!=old
+    assert page.evaluate(composition)==before
     page.locator('#soundSource').select_option('captured')
     assert page.evaluate("song.capturedSource?.slot==='B07'")
     assert page.evaluate(composition)==before
     assert page.evaluate('mock.reads')==[22]
-    page.locator('#captureKit').click();page.wait_for_function("mock.reads.length===2 && !document.querySelector('#applySource').disabled")
+    page.locator('#applySource').click();page.wait_for_function("mock.reads.length===2 && !document.querySelector('#applySource').disabled")
     assert page.evaluate(composition)==before
     assert page.evaluate('mock.writes')==0
     assert not errors,errors

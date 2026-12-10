@@ -32,7 +32,7 @@ const styles={
  'Melodic Techno':{label:'Harmonic movement',bass:'Deep rolling bass',chord:'Soft analog chord',lead:'Rounded detuned hook',pad:'Wide sustained strings',arp:'Tonal pluck sequence',cut:64,drive:8,wet:48,bright:30,swarm:12,spread:20,gate:1.05}
 };
 const melodicRoles=[1,2,7,8,9,10,11,12,13,14];
-function refine(song){const p=styles[song.genre],g=Study.profiles[song.genre],r=random((song.seed^0x86c17a21)>>>0),n=(a,b)=>a+Math.floor(r()*(b-a+1)),pick=a=>a[n(0,a.length-1)],cl=x=>Math.round(Math.max(0,Math.min(127,x))),j=(x,d=3)=>cl(x+n(-d,d)),complex=song.complexity/100,hard=/Hard|Industrial/.test(song.genre),dub=song.genre==='Dub Techno',minimal=song.genre==='Minimal Techno',hyp=song.genre==='Hypnotic Techno',mel=song.genre==='Melodic Techno',det=song.genre==='Detroit',industrial=song.genre==='Industrial Techno';
+function refine(song){const p=styles[song.genre],g=Study.profiles[song.genre],r=random(((song.soundSeed??song.seed)^0x86c17a21)>>>0),n=(a,b)=>a+Math.floor(r()*(b-a+1)),pick=a=>a[n(0,a.length-1)],cl=x=>Math.round(Math.max(0,Math.min(127,x))),j=(x,d=3)=>cl(x+n(-d,d)),complex=song.complexity/100,hard=/Hard|Industrial/.test(song.genre),dub=song.genre==='Dub Techno',minimal=song.genre==='Minimal Techno',hyp=song.genre==='Hypnotic Techno',mel=song.genre==='Melodic Techno',det=song.genre==='Detroit',industrial=song.genre==='Industrial Techno';
  const assigned={1:0,2:1,7:det||hyp||industrial?0:dub||minimal?1:3,8:hard&&!industrial||mel?3:industrial||hyp||minimal?0:1,9:3,10:0,11:1,12:0,13:1,14:3};
  const labels={1:'Centered sub rumble',2:p.bass,7:p.chord,8:p.lead,9:p.pad,10:p.arp,11:'Low-motion filtered drone',12:industrial?'Abrasive metallic strike':'Tuned metallic accent',13:'Filtered rhythmic pulse',14:'Filtered transition swell'};
  // cutoff, resonance, envelope amount, filter decay, amp attack, decay,
@@ -97,7 +97,7 @@ function refine(song){const p=styles[song.genre],g=Study.profiles[song.genre],r=
 function Fscale(genre){return (root.Forge||(typeof require==='function'?require('./engine'):null)).genres[genre].scale}
 function addFallback(sec,i,mk,pc){sec.notes[i].push(mk(i===8?9:3,pc(0,i<=2?36:60),60,.45))}
 
-function plan(song){if([2,3,4,5,6].includes(song.soundDesignVersion)&&ready(song))return song;const r=random((song.seed^0x9e3779b9)>>>0),n=(a,b)=>a+Math.floor(r()*(b-a+1)),pick=a=>a[n(0,a.length-1)],hard=/Hard|Industrial/.test(song.genre),dub=/Dub/.test(song.genre),complex=Math.max(0,Math.min(100,song.complexity))/100;
+function plan(song){if([2,3,4,5,6].includes(song.soundDesignVersion)&&ready(song))return song;const r=random(((song.soundSeed??song.seed)^0x9e3779b9)>>>0),n=(a,b)=>a+Math.floor(r()*(b-a+1)),pick=a=>a[n(0,a.length-1)],hard=/Hard|Industrial/.test(song.genre),dub=/Dub/.test(song.genre),complex=Math.max(0,Math.min(100,song.complexity))/100;
  song.soundSource='procedural';song.tracks.forEach((t,i)=>{let m=pick(options[i]); // ensure four machines occur even in a particular seed
  if(i===0)m=2;if(i===1)m=0;if(i===2)m=1;if(i===7)m=3;
  const low=i<=2,hat=i===4||i===5,drum=m===2,pad=[9,11,14].includes(i),chord=i===7,metal=i===12;

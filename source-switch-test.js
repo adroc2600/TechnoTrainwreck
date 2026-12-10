@@ -19,3 +19,25 @@ let count=0;for(const genre of Object.keys(F.genres))for(const seed of [11,27]){
  assert(Report.make(designed).includes('Sound-source comparison'));assert.throws(()=>Swap.swap(song,()=>{throw Error('missing')}),/missing/);assert.deepEqual(notes(song),before);count+=3;
 }
 console.log('PASS: '+count+' source swaps, all eight genres; edited notes, seed, sidechain, arrangement and captured bytes retained; no stale captured state or locks.');
+
+// Separate palette randomness from composition, and handle a fixed library honestly.
+let rerolls=0;for(const genre of Object.keys(F.genres))for(const mode of [false,true]){
+ const song=F.generate({genre,bpm:137,bars:2,complexity:58,seed:42});
+ const assign=s=>{S.plan(s);B.assign(s,library,3,{},true,mode)};assign(song);
+ song.sections[0].notes[0][0].vel=37;song.sidechain={enabled:true,tracks:[7,8],makeup:24};
+ const before=notes(song);let current=song;const palettes=new Set();
+ for(let i=0;i<4;i++){
+  const prev=current;const result=Swap.reroll(current,assign,()=>1024+i*37);current=result.song;
+  assert(result.changed,genre+' '+mode+' did not change palette');assert.deepEqual(notes(current),before);
+  assert.notEqual(current.soundSeed,prev.soundSeed??prev.seed);
+  assert.notDeepEqual(current.tracks.map(t=>t.presetBytes),prev.tracks.map(t=>t.presetBytes));
+  palettes.add(JSON.stringify(current.tracks.map(t=>t.presetBytes)));rerolls++;
+ }
+ assert(palettes.size>=3,genre+' insufficient variation');
+ assert(Report.make(current).includes('Independent sound palette seed: '+current.soundSeed));
+}
+const fixed=F.generate({genre:Object.keys(F.genres)[0],bpm:137,bars:2,complexity:58,seed:43});
+S.plan(fixed);B.assign(fixed,library,3,{},true,false);
+const fixedResult=Swap.reroll(fixed,s=>{s.tracks.forEach((t,i)=>t.presetBytes=fixed.tracks[i].presetBytes.slice())},()=>43);
+assert.equal(fixedResult.changed,false);assert.deepEqual(notes(fixedResult.song),notes(fixed));
+console.log('PASS: '+rerolls+' independent rerolls across eight genres and both modes; fixed-palette limitation detected.');
