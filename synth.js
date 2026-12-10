@@ -91,7 +91,7 @@ function refine(song){const p=styles[song.genre],g=Study.profiles[song.genre],r=
  });
  // All-track view is explicitly a composite; actual playback uses independent section notes.
  for(let i=0;i<16;i++){let source=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);song.tracks[i].notes=source?structuredClone(source.notes[i]):[];}
- song.composition={rhythms,motif,progress,voicing};song.kitFX={delayTime:g.fx[0],feedback:g.fx[1],delayHP:g.fx[2],delayLP:g.fx[3],reverbDecay:g.fx[4],reverbVolume:g.fx[5],delayVolume:dub?90:58,chorusDepth:mel||det?22:12,masterDrive:0,patternVolume:90};
+ song.composition={rhythms,motif,progress,voicing};song.kitFX={delayTime:g.fx[0],feedback:g.fx[1],delayHP:g.fx[2],delayLP:g.fx[3],reverbDecay:g.fx[4],reverbVolume:100,delayVolume:100,chorusVolume:100,chorusDepth:mel||det?22:12,masterDrive:0,patternVolume:90};
  song.soundDesignProfile=g.focus;song.soundDesignVersion=4;return Composition.apply(Patch.apply(Mix.apply(Voice.voice(song,r))));
 }
 function Fscale(genre){return (root.Forge||(typeof require==='function'?require('./engine'):null)).genres[genre].scale}

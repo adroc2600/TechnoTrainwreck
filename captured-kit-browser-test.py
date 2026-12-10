@@ -26,24 +26,28 @@ with sync_playwright() as pw:
     page=b.new_page(); errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
     page.set_content(pre+html,wait_until='load');page.wait_for_function("!document.querySelector('#captureKit').disabled")
     assert page.evaluate('mock.reads.length')==0
-    assert page.locator('#nativeAuto').is_disabled()
-    page.locator('#kitSlot').fill('B07');page.locator('#captureKit').click()
+    assert not page.locator('#nativeAuto').is_disabled()
+    page.locator('#kitSlot').fill('B07');page.locator('#generate').click()
     page.wait_for_function("document.querySelector('#operationStatus').textContent.includes('Captured B07') && !document.querySelector('#generate').disabled")
     assert page.evaluate('mock.reads')==[22]
     assert page.evaluate('mock.writes')==0
     assert page.evaluate("song.soundSource==='captured' && song.capturedSource.slot==='B07' && song.tracks[0].presetName==='TF 01 KICK' && song.tracks[1].presetName==='INIT'")
     assert not page.locator('#nativeAuto').is_disabled()
     before=page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))');seed=page.evaluate('song.seed')
-    page.locator('#generate').click();assert page.evaluate('song.seed')!=seed
+    page.locator('#generate').click();page.wait_for_function('song.seed!=='+str(seed))
     assert page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')==before
     assert page.evaluate('mock.reads')==[22]
     assert page.evaluate('mock.writes')==0
     genre=page.locator('#genre').input_value();newgenre=page.locator('#genre option').evaluate_all('(els)=>els.map(e=>e.value).find(v=>v!=='+repr(genre)+')')
-    page.locator('#genre').select_option(newgenre);assert page.locator('#nativeAuto').is_disabled();page.locator('#quickUpload').click()
-    assert 'Capture a kit' in page.locator('#operationStatus').inner_text()
+    page.locator('#genre').select_option(newgenre);page.locator('#quickUpload').click()
+    assert 'Choose a saved source pattern' in page.locator('#operationStatus').inner_text()
     page.locator('#genre').select_option(genre);assert page.evaluate("song.soundSource==='captured' && song.genre==="+repr(genre))
     assert page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')==before
     assert page.evaluate('mock.reads')==[22] and page.evaluate('mock.writes')==0
+    page.locator('#kitSlot').fill('A01');page.locator('#generate').click();page.wait_for_function("song.capturedSource?.slot==='A01'");page.locator('#quickUpload').click();assert 'outside the source' in page.locator('#operationStatus').inner_text();assert page.evaluate('mock.writes')==0
+    page.locator('#kitSlot').fill('B08');page.locator('#generate').click();page.wait_for_function("song.capturedSource?.slot==='B08'");assert page.evaluate('mock.reads')==[22,0,23]
+    page.locator('#captureKit').click();page.wait_for_function('mock.reads.length===4 && !document.querySelector("#generate").disabled');assert page.evaluate('mock.reads')==[22,0,23,23]
+    page.locator('#scMakeup').evaluate("e=>{e.value=24;e.dispatchEvent(new Event('input'))}");assert page.evaluate('song.sidechain.makeup')==24
     assert not errors,errors
-    print('PASS: no scan, explicit one-slot capture, local assignment, fixed sounds and new seed, missing genre blocks upload, saved kit restored, zero writes')
+    print('PASS: no scan, automatic one-slot capture, local assignment, fixed sounds and new seed, missing genre blocks upload, saved kit restored, zero writes')
     b.close()

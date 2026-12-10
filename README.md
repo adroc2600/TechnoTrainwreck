@@ -4,7 +4,7 @@
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 0.94 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 0.95 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -17,6 +17,17 @@ Some results may be useful. Others may fully justify the name. The generated mus
 The real value is in taking the generated patterns apart, understanding the synthesis and sequencing choices, changing the parameters on the instrument, and eventually building your own sounds and arrangements from scratch.
 
 **Generate. Audition. Cringe. Learn. Repeat.**
+
+## 0.95 — Mixer defaults, faster verification option, and simpler source-pattern workflow
+
+- Generated songs use a consistent 100 starting value for the three shared delay, reverb and chorus mix volumes. This is a workflow choice, not a universal mixing rule or a claim of unity gain for the returns. Individual track sends and genre-specific effect timing, feedback and filtering still set the balance. Lower returns on the instrument if the mix becomes too wet. Captured kits retain their own mapped return levels, including chorus on new captures.
+- Newly designed transition FX use a neutral base/width filter (0/127) rather than an arbitrary extra high-pass setting. Existing unchanged presets and captured sounds retain their original filters.
+- Compressor makeup gain is adjustable (raw native 0–127 control, default zero), with the selected value included in the generated guide. Use modest increases and compare loudness; it is not a calibrated dB scale.
+- **Use my Digitone II sounds (from a saved pattern)**: select this source mode, enter the saved source slot and press Generate (or enable automatic upload and press Generate). The first generation reads the one source pattern automatically; subsequent generations reuse the captured sounds. Refresh sounds from source after changing the hardware sound design. No separate confirmation/capture step, and no library scan in this mode. Capture does not write. Choose a destination outside the source slot; full project initialization is blocked in this mode. Preserve the original project with a separate hardware backup. Browser-cached kits are not project identifiers; refresh when changing projects.
+- Library scans are deferred until needed for library-based generation; manual refresh remains available. Faster read-back is experimental and off by default. It reduces the initial post-write settle delay from 1.8 seconds to 0.6 seconds, retains byte comparison and read-only retries, and is not used for project initialization. It cannot increase USB transfer speed. Destination reads, verification and failure recovery remain mandatory.
+- FX volume and makeup mappings are based on the community SYXGRID map, not an official native format specification. Physical sound, timing and displayed values need hardware verification.
+
+### Historical release notes
 
 ## 0.94 — Captured genre kit repair
 
@@ -86,7 +97,7 @@ The graphics are teaching illustrations, not measurements of the hardware's audi
 - Elektron Digitone II and a USB data connection for hardware audition, preset scanning and native uploads.
 - Compatible preset records or an auditioned hardware kit for native sound assignment. The public release ships without private presets.
 
-Native write support is deliberately restricted in 0.94:
+Native write support is deliberately restricted in 0.95:
 
 | Digitone II firmware | Native write support |
 | --- | --- |
@@ -115,7 +126,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=0.94>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=0.95>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 

@@ -35,3 +35,9 @@ node_modules/
 forge-*.json
 *-song.json
 *-muted.json
+
+# Actual lowercase generated export names and native preset files
+techno-trainwreck-*.json
+techno-trainwreck-*.html
+techno-trainwreck-*.txt
+*.dn2pst

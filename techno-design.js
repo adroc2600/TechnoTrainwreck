@@ -58,7 +58,7 @@ function sculpt(song,i,edit,j){const t=song.tracks[i],m=t.machine,[cut,drive,bri
  else if(m==='Wavetone')why=noise?'Wavetone: retain the native noise source, shape its bandwidth and slow swell; no pitched oscillator added.':'Wavetone: retain waveform/table selection, center both oscillator tunes, use a dominant main oscillator and a quieter second oscillator, moderate phase distortion and remove uncontrolled interaction/noise. This is subtractive/waveshaping synthesis, not FM Tone.';
  else if(m==='Swarmer')why='Swarmer: retain native waveforms and main-octave selection, center pitch, constrain swarm mix/detune, and use subtle animation. Short roles have a compact envelope; sustained roles use slow attack and a longer release.';
  else why='FM Drum melodic fallback: suppress the pitch sweep, transient and noise; retain native ratios and use a controlled tonal body rather than a drum hit.';
- edit(i,(set,b)=>{const ids=[74,75,76,79,87,89,90,91,83,96,104,92,93,94];ids.forEach((id,k)=>{if([74,75,76,79].includes(id)&&![0,1].includes(b[245]))return;set(id,a[k]+(id===74?j():0));});if(b[245]===0)set(77,0);if([0,1].includes(b[245])){set(78,pad?18:0);set(80,pad?55:0);set(81,a[7]);set(82,0);}set(84,127);set(87,a[4]);set(88,0);set(97,1);set(98,1);set(95,i===2?64:i===13?58:i===10?68:64);set(101,0);set(102,0);
+ edit(i,(set,b)=>{const ids=[74,75,76,79,87,89,90,91,83,96,104,92,93,94];ids.forEach((id,k)=>{if([74,75,76,79].includes(id)&&![0,1].includes(b[245]))return;set(id,a[k]+(id===74?j():0));});if(b[245]===0)set(77,0);if([0,1].includes(b[245])){set(78,pad?18:0);set(80,pad?55:0);set(81,a[7]);set(82,0);}if(i===14)set(83,0);set(84,127);set(87,a[4]);set(88,0);set(97,1);set(98,1);set(95,i===2?64:i===13?58:i===10?68:64);set(101,0);set(102,0);
   // Strong inherited LFO depth was a frequent source of wildly changing pitch/filter/level.
   // Neutralize the mapped depths only; destination/shape and all unmapped fields remain native.
   for(const id of [29,30,31])set(id,64);
@@ -66,7 +66,7 @@ function sculpt(song,i,edit,j){const t=song.tracks[i],m=t.machine,[cut,drive,bri
   else if(m==='Wavetone'){set(33,64);set(39,64);if(!noise){set(37,50+(hard?8:2));set(43,50);set(38,110);set(44,i===2?30:pad?65:48);set(45,0);set(46,pad?5:0);set(51,0);}else{set(38,0);set(44,0);set(51,110);}}
   else if(m==='Swarmer'){set(33,64);set(34,pad?24:hard?16:9);set(37,pad?80:hard?58:45);set(39,pad?21:6);set(40,0);}
   else if(m==='FM Drum'){set(34,0);set(35,0);set(36,hard?14:4);set(38,hard?12:4);set(44,bright);set(48,Math.max(8,bright-12));set(54,0);set(55,0);set(56,pad?110:72);set(57,115);}
- },why+' '+(i===2?'Centered dry bass; leave kick and rumble room.':i===7?'A real sequenced minor/genre chord with fast attack, short gate, filtered source and controlled echo.':i===8?'A focused monophonic hook, not a competing full-width pad.':i===10?'Short articulated single-note pulse, separate from chord hits.':i===14?'Quiet transition swell; not a foreground lead.':'Supporting layer, not a second lead.'));
+ },why+' '+(i===2?'Centered dry bass; leave kick and rumble room.':i===7?'A real sequenced minor/genre chord with fast attack, short gate, filtered source and controlled echo.':i===8?'A focused monophonic hook, not a competing full-width pad.':i===10?'Short articulated single-note pulse, separate from chord hits.':i===14?'Quiet transition swell; neutral base/width (0/127) avoids unintended extra filtering.':'Supporting layer, not a second lead.'));
  t.melodicDesign={role:t.name,machine:m,why,filterLock:[0,1].includes(t.presetBytes[245])&&i!==2&&!noise,noise};
 }
 // One common musical phrase per role. Adjacent patterns retain a hook and pulse;
@@ -145,7 +145,7 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
      s(74,rp.cut);s(75,hard?9:5);s(76,64);if(b[245]===0)s(77,0);s(82,0);s(83,0);s(84,127);
      s(87,rp.attack);s(88,0);s(89,112);s(90,rp.sustain);s(91,12);s(97,1);s(98,1);s(96,118);s(104,rp.drive);s(92,0);s(93,rp.delaySend);s(94,rp.wet);s(95,64);
     },'Delay-and-reverb-fed techno rumble: stronger FM Drum body, softened transient, less restrictive source filtering, sustained amp envelope, dark rhythmic delay and substantial shared reverb. The source starts one sixteenth after T01; T09 direct signal is ducked when selected, but shared wet returns bypass compression so the tail can remain audible. Not resampled audio.',base);
-    song.rumbleDesign={kind:'native reverb-fed rumble',why:t[1].nativeDesign.why,onset:1,gate:rp.gate,wetSend:rp.wet,delaySend:rp.delaySend,delayTime:rp.delayTime,feedback:rp.feedback,delayHP:rp.delayHP,delayLP:rp.delayLP,delayVolume:rp.delayVolume,sharedReturn:true,duckWetFX:false,ampVolume:118,trackLevel:rp.level,sourcePitch:60,sourceName:base.presetName,bodyDecay:rp.body,cutoff:rp.cut,fold:rp.fold,drive:rp.drive,attack:rp.attack,sustain:rp.sustain,reverbDecay:rp.decay,reverbVolume:rp.return,reverbHP:3,reverbLP:hard?70:62,reverbPre:3};
+    song.rumbleDesign={kind:'native reverb-fed rumble',why:t[1].nativeDesign.why,onset:1,gate:rp.gate,wetSend:rp.wet,delaySend:rp.delaySend,delayTime:rp.delayTime,feedback:rp.feedback,delayHP:rp.delayHP,delayLP:rp.delayLP,delayVolume:100,sharedReturn:true,duckWetFX:false,ampVolume:118,trackLevel:rp.level,sourcePitch:60,sourceName:base.presetName,bodyDecay:rp.body,cutoff:rp.cut,fold:rp.fold,drive:rp.drive,attack:rp.attack,sustain:rp.sustain,reverbDecay:rp.decay,reverbVolume:100,reverbHP:3,reverbLP:hard?70:62,reverbPre:3};
     // Make the rumble auditionable in Groove for every genre. Retain bass in the
     // existing bass scenes; don't stack a new low-end voice on top of it.
     const groove=song.sections[1];groove.tracks=groove.tracks.filter(i=>i!==2);groove.notes[2]=[];if(!groove.tracks.includes(1))groove.tracks.push(1);groove.tracks.sort((a,b)=>a-b);
@@ -172,7 +172,7 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
  const levels=song.mixLevels;levels[0]=hard?105:100;levels[1]=song.rumbleDesign?rumbleProfiles[song.genre].level:p.rumble;levels[2]=hard?72:76;for(const i of [4,5,6,12,15])levels[i]=Math.min(levels[i],i===12&&hard?49:43);for(const i of [9,11,13,14])levels[i]=Math.min(levels[i],30);
  // Avoid stacking wet tail on low end and keep master drive neutral. Delay time
  // untouched: native time-to-note calibration is not established here.
- song.kitFX.masterDrive=0;song.kitFX.patternVolume=82;if(dub){song.kitFX.feedback=54;song.kitFX.delayVolume=75;}else if(minimal){song.kitFX.feedback=20;song.kitFX.delayVolume=40;}
+ song.kitFX.masterDrive=0;song.kitFX.patternVolume=82;if(dub){song.kitFX.feedback=54;song.kitFX.delayVolume=100;}else if(minimal){song.kitFX.feedback=20;song.kitFX.delayVolume=100;}
  linkedArrangement(song,overrides,designed);if(designed){const melodicLevels={7:dub?67:58,8:52,9:38,10:56,11:32,13:34,14:36};for(const [i,level] of Object.entries(melodicLevels))levels[i]=level;}
  for(let i=0;i<16;i++){let sec=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);t[i].notes=sec?JSON.parse(JSON.stringify(sec.notes[i])):[];}
  return song;
