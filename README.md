@@ -4,7 +4,7 @@
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 0.98 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 0.99 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -17,6 +17,10 @@ Some results may be useful. Others may fully justify the name. The generated mus
 The real value is in taking the generated patterns apart, understanding the synthesis and sequencing choices, changing the parameters on the instrument, and eventually building your own sounds and arrangements from scratch.
 
 **Generate. Audition. Cringe. Learn. Repeat.**
+
+## 0.99 — Kick and timbral variation
+
+Kick selection no longer uses a zero-width shortlist. Explicit kick candidates are deduplicated by name and machine; the previous seed is avoided when another eligible candidate exists. Automatic native-seeded generation now varies kick transient, body decay, pitch-sweep time and drive using four bounded FM Drum profiles (FM Tone fallback uses common envelope and drive controls). Melodic roles use four distinct timbral profiles for FM Tone, Wavetone and Swarmer; curated sources supplement rather than replace the broader library selection. Manual role overrides and captured sounds remain untouched. A single eligible existing preset cannot be randomized without editing it. The palette inspector names the timbral profile, and the reroll status explains if T01 is unchanged or locked. These are parameter-level variations, not measured or auditioned audio. Composition and upload safeguards are unchanged.
 
 ## 0.98 — Visible sound rerolls and optional verified upload
 
@@ -109,7 +113,7 @@ The graphics are teaching illustrations, not measurements of the hardware's audi
 - Elektron Digitone II and a USB data connection for hardware audition, preset scanning and native uploads.
 - Compatible preset records or an auditioned hardware kit for native sound assignment. The public release ships without private presets.
 
-Native write support is deliberately restricted in 0.98:
+Native write support is deliberately restricted in 0.99:
 
 | Digitone II firmware | Native write support |
 | --- | --- |
@@ -138,7 +142,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=0.98>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=0.99>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 

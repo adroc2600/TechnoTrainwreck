@@ -47,12 +47,30 @@ const machineLabels={
  'FM Drum':{34:'Pitch sweep time',35:'Pitch sweep depth',36:'Wavefold',38:'Feedback',44:'Operator A modulation',48:'Operator B modulation',54:'Noise level',55:'Transient level',56:'Body decay',57:'Body level'}
 };
 const melodicStyle={Detroit:[65,10,27,25], 'Hard Techno':[62,25,37,12], 'Dub Techno':[48,6,21,68], 'Classic Techno':[62,13,29,24], 'Hypnotic Techno':[54,11,26,35], 'Industrial Techno':[60,30,42,20], 'Minimal Techno':[54,4,18,12], 'Melodic Techno':[65,8,28,43]};
-function chooseMelodic(song,pool,overrides,rng){const used=new Set();for(const i of pitched){if(overrides[i])continue;const names=family[song.genre][i]||sharedFamily[i]||[];const candidates=names.flatMap(name=>pool.filter(p=>p.name===name&&[0,1].includes(p.bytes[245])&&p.machine!=='FM Drum')).sort((a,b)=>Number(!!a.migration)-Number(!!b.migration));const available=candidates.filter(x=>!used.has(x.name+'|'+x.machine));const choices=(available.length?available:candidates);const native=choices.filter(x=>!x.migration);const safe=native.length?native:choices;const p=safe.length?safe[Math.floor(rng()*safe.length)]:null;if(!p)continue;used.add(p.name+'|'+p.machine);const t=song.tracks[i];t.machine=p.machine;t.presetName=p.name;t.presetBytes=p.bytes.slice();t.presetVersion=p.version;delete t.presetMigration;if(p.migration)t.presetMigration={sourceVersion:p.sourceVersion,method:p.migration};t.presetSelection={role:t.name.toLowerCase(),reason:'0.92 varied curated '+p.machine+' source for '+t.name+'; native operator routing/wave tables are retained where applicable.',rumbleSubstitute:false};song.presetSelection.tracks[i]=t.presetSelection;}}
-function sculpt(song,i,edit,j){const t=song.tracks[i],m=t.machine,[cut,drive,bright,wet]=melodicStyle[song.genre],dub=song.genre==='Dub Techno',hard=/Hard|Industrial/.test(song.genre),mel=song.genre==='Melodic Techno';
+function chooseMelodic(song,pool,overrides,rng){const F=root.Forge||(typeof require==='function'?require('./engine'):null);const used=new Set();for(const i of pitched){if(overrides[i]||rng()<.65)continue;const names=family[song.genre][i]||sharedFamily[i]||[];const candidates=names.flatMap(name=>pool.filter(p=>p.name===name&&[0,1].includes(p.bytes[245])&&p.machine!=='FM Drum')).sort((a,b)=>Number(!!a.migration)-Number(!!b.migration));const available=candidates.filter(x=>!used.has(x.name+'|'+x.machine));const choices=(available.length?available:candidates);const native=choices.filter(x=>!x.migration);let safe=native.length?native:choices;const previous=song.soundRerollPrevious?.[F.inverse[i]];if(previous){safe=safe.filter(x=>x.name!==previous.seed||x.machine!==previous.machine);if(!safe.length)continue;}const p=safe.length?safe[Math.floor(rng()*safe.length)]:null;if(!p)continue;used.add(p.name+'|'+p.machine);const t=song.tracks[i];t.machine=p.machine;t.presetName=p.name;t.presetBytes=p.bytes.slice();t.presetVersion=p.version;delete t.presetMigration;if(p.migration)t.presetMigration={sourceVersion:p.sourceVersion,method:p.migration};t.presetSelection={role:t.name.toLowerCase(),reason:'0.92 varied curated '+p.machine+' source for '+t.name+'; native operator routing/wave tables are retained where applicable.',rumbleSubstitute:false};song.presetSelection.tracks[i]=t.presetSelection;}}
+// Distinct timbral families; coarse codes are not calibrated audio measurements.
+const variants=[
+ {name:'Round / mellow',cut:-13,res:0,dec:9,rel:5,fm:-12,fb:-3,phase:-17,osc:-12,swarm:-16,det:-5},
+ {name:'Bright / percussive',cut:16,res:4,dec:-9,rel:-5,fm:15,fb:3,phase:17,osc:8,swarm:0,det:0},
+ {name:'Resonant / animated',cut:3,res:18,dec:2,rel:0,fm:7,fb:1,phase:8,osc:15,swarm:13,det:4},
+ {name:'Soft / spacious',cut:-3,res:2,dec:15,rel:13,fm:-5,fb:-2,phase:-6,osc:4,swarm:18,det:7}
+];
+const kickVariants=[
+ {name:'Deep rounded',body:111,transient:18,fold:4,drive:9,decay:84,sweep:24},
+ {name:'Short punch',body:63,transient:62,fold:13,drive:19,decay:53,sweep:34},
+ {name:'Firm machine kick',body:88,transient:42,fold:24,drive:30,decay:70,sweep:43},
+ {name:'Long driven body',body:120,transient:29,fold:36,drive:42,decay:99,sweep:52}
+];
+function pickVariant(song,i,options,rng){const F=root.Forge||(typeof require==='function'?require('./engine'):null),prev=song.soundRerollPrevious?.[F.inverse[i]]?.variant;let choices=options.filter(v=>v.name!==prev);return choices[Math.floor(rng()*choices.length)];}
+function sculpt(song,i,edit,j,rng){const t=song.tracks[i],m=t.machine,[cut,drive,bright,wet]=melodicStyle[song.genre],dub=song.genre==='Dub Techno',hard=/Hard|Industrial/.test(song.genre),mel=song.genre==='Melodic Techno';
  // cutoff, resonance, filter envelope, filter decay, attack, decay, sustain, release, base, amp volume, drive, chorus, delay, reverb
  const roles={2:[cut-7,9,78,30,0,36,82,9,0,111,drive,0,0,0],7:[cut,12,dub?85:77,dub?36:25,1,dub?40:28,dub?23:27,dub?25:15,17,102,drive*.45,0,dub?79:wet+10,dub?48:wet*.65],8:[cut+10,9,75,33,2,40,72,mel?25:15,21,102,drive*.55,0,wet*.65+9,wet*.45],9:[cut-5,5,67,63,45,76,100,45,27,92,drive*.12,12,wet*.35,wet*.8+19],10:[cut+4,11,82,21,0,22,15,11,22,100,drive*.38,0,wet*.65+5,wet*.5],11:[cut-12,5,64,60,34,64,101,36,22,88,drive*.15,0,wet*.3,wet*.6+9],13:[cut+1,13,80,24,0,26,27,11,31,91,drive*.4,0,wet*.5,wet*.4],14:[cut+14,8,73,46,26,55,70,33,36,90,drive*.12,0,wet*.55+12,wet*.8+14]};
- const a=roles[i].slice(),style=song.composition?.variation?.style;const tone=style==='Deep pocket'?-8:style==='Rolling motion'?6:style==='Evolving machine funk'?3:0;
+ const v=pickVariant(song,i,variants,rng);t.soundVariant=v.name;const a=roles[i].slice(),style=song.composition?.variation?.style;const tone=style==='Deep pocket'?-8:style==='Rolling motion'?6:style==='Evolving machine funk'?3:0;
  if(i!==2){a[0]+=tone+j()*2;a[3]+=Math.round((style==='Deep pocket'?7:style==='Rolling motion'?-5:0));a[5]+=style==='Deep pocket'?6:style==='Rolling motion'?-5:0;a[12]+=style==='Deep pocket'?8:style==='Rolling motion'?-4:0;a[13]+=style==='Deep pocket'?6:0;}
+ // Keep bass dry and centered; do not turn chord/arp attacks into pads.
+ a[0]+=v.cut;a[1]+=v.res;a[3]+=v.dec;a[5]+=v.dec;a[7]+=v.rel;
+ if(i===2){a[7]=Math.min(14,a[7]);a[0]=Math.max(35,a[0]);}
+ if([7,10,13].includes(i)){a[7]=Math.min(30,a[7]);a[5]=Math.max(12,a[5]);}
  const noise=i===14&&/HISS/i.test(t.presetName),pad=[9,11,14].includes(i);let why;
  if(m==='FM Tone')why='FM Tone: retain native algorithm, B ratio word and X/Y output blend; use a unity carrier, harmonic A ratio, bounded A/B modulation, low feedback and a role-shaped spectral envelope. '+(pad?'Slow spectral movement supports the sustained layer.':'Modulation brightness decays before or with the amplitude so the note has a clear attack and a simpler body.');
  else if(m==='Wavetone')why=noise?'Wavetone: retain the native noise source, shape its bandwidth and slow swell; no pitched oscillator added.':'Wavetone: retain waveform/table selection, center both oscillator tunes, use a dominant main oscillator and a quieter second oscillator, moderate phase distortion and remove uncontrolled interaction/noise. This is subtractive/waveshaping synthesis, not FM Tone.';
@@ -62,11 +80,11 @@ function sculpt(song,i,edit,j){const t=song.tracks[i],m=t.machine,[cut,drive,bri
   // Strong inherited LFO depth was a frequent source of wildly changing pitch/filter/level.
   // Neutralize the mapped depths only; destination/shape and all unmapped fields remain native.
   for(const id of [29,30,31])set(id,64);
-  if(m==='FM Tone'){set(34,3);set(35,i===2?3:7);set(37,63);set(38,pad?12:3);set(39,hard?14:5);set(43,pad?23:0);set(44,pad?65:i===2?34:i===7?30:19);set(45,pad?55:i===2?22:8);set(46,i===2?22:Math.max(12,Math.min(48,(pad?25:bright)+Math.round(tone*.7)+j())));set(47,pad?30:0);set(48,pad?72:i===2?26:21);set(49,pad?44:10);set(50,i===2?12:Math.max(8,Math.min(36,(pad?24:bright-12)+Math.round(tone*.4)+j())));set(70,18);set(71,18);set(72,18);}
-  else if(m==='Wavetone'){set(33,64);set(39,64);if(!noise){set(37,50+(hard?8:2));set(43,50);set(38,110);set(44,i===2?30:pad?65:48);set(45,0);set(46,pad?5:0);set(51,0);}else{set(38,0);set(44,0);set(51,110);}}
-  else if(m==='Swarmer'){set(33,64);set(34,pad?24:hard?16:9);set(37,pad?80:hard?58:45);set(39,pad?21:6);set(40,0);}
+  if(m==='FM Tone'){set(34,3);set(35,i===2?3:(v.name==='Round / mellow'?3:7));set(37,63);set(38,pad?12:3);set(39,Math.max(0,Math.min(14,(hard?11:5)+v.fb)));set(43,pad?23:0);set(44,pad?65:i===2?34:i===7?30:19);set(45,pad?55:i===2?22:8);set(46,i===2?Math.max(8,22+v.fm):Math.max(8,Math.min(60,(pad?25:bright)+v.fm+Math.round(tone*.7)+j())));set(47,pad?30:0);set(48,pad?72:i===2?26:21);set(49,pad?44:10);set(50,i===2?Math.max(4,12+Math.round(v.fm*.5)):Math.max(4,Math.min(48,(pad?24:bright-12)+Math.round(v.fm*.7)+Math.round(tone*.4)+j())));set(70,18);set(71,18);set(72,18);}
+  else if(m==='Wavetone'){set(33,64);set(39,64);if(!noise){set(37,50+(hard?8:2)+v.phase);set(43,50+Math.round(v.phase*.5));set(38,110);set(44,Math.max(8,(i===2?30:pad?65:48)+v.osc));set(45,0);set(46,pad?5:0);set(51,0);}else{set(38,0);set(44,0);set(51,110);}}
+  else if(m==='Swarmer'){set(33,64);set(34,Math.max(3,Math.min(24,(pad?19:hard?16:9)+v.det)));set(37,(pad?80:hard?58:45)+v.swarm);set(39,pad?21:6);set(40,0);}
   else if(m==='FM Drum'){set(34,0);set(35,0);set(36,hard?14:4);set(38,hard?12:4);set(44,bright);set(48,Math.max(8,bright-12));set(54,0);set(55,0);set(56,pad?110:72);set(57,115);}
- },why+' '+(i===2?'Centered dry bass; leave kick and rumble room.':i===7?'A real sequenced minor/genre chord with fast attack, short gate, filtered source and controlled echo.':i===8?'A focused monophonic hook, not a competing full-width pad.':i===10?'Short articulated single-note pulse, separate from chord hits.':i===14?'Quiet transition swell; neutral base/width (0/127) avoids unintended extra filtering.':'Supporting layer, not a second lead.'));
+ },v.name+' timbral variation. '+why+' '+(i===2?'Centered dry bass; leave kick and rumble room.':i===7?'A real sequenced minor/genre chord with fast attack, short gate, filtered source and controlled echo.':i===8?'A focused monophonic hook, not a competing full-width pad.':i===10?'Short articulated single-note pulse, separate from chord hits.':i===14?'Quiet transition swell; neutral base/width (0/127) avoids unintended extra filtering.':'Supporting layer, not a second lead.'));
  t.melodicDesign={role:t.name,machine:m,why,filterLock:[0,1].includes(t.presetBytes[245])&&i!==2&&!noise,noise};
 }
 // One common musical phrase per role. Adjacent patterns retain a hook and pulse;
@@ -127,9 +145,16 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
  const dry=set=>{set(92,0);set(93,0);set(94,0);set(95,64)};
  if(designed){
   // Manual overrides remain untouched in either mode. Native/converted seeds use the same byte guard.
-  if(!overrides[0])edit(0,(s,b)=>{dry(s);s(91,Math.min(get(b,91)>>8,18));},'Dry centered kick; leave native pitch sweep and FM operators intact.');
+  if(!overrides[0]){
+   const options=hard?kickVariants:[...kickVariants.slice(0,3),{...kickVariants[3],drive:24,fold:21}];
+   const k=pickVariant(song,0,options,rng);t[0].soundVariant=k.name;
+   edit(0,(s,b)=>{dry(s);s(91,Math.min(get(b,91)>>8,18));
+     if(t[0].machine==='FM Drum'){s(34,k.sweep);s(36,k.fold);s(55,k.transient);s(56,k.body);s(57,Math.max(100,get(b,57)>>8));s(89,k.decay);s(104,k.drive);}
+     else {s(89,k.decay);s(104,k.drive);}
+   },k.name+' kick: vary transient, body decay, pitch-sweep time and saturation for FM Drum, while preserving source tuning, sweep depth and topology. FM Tone fallback varies only common AMP decay and drive. Dry and centered.');
+  }
   for(const i of [3,4,5,6,12,15])if(!overrides[i])edit(i,(s,b)=>{s(92,0);s(93,0);s(94,i===3?(dub?12:8):i===12&&hard?10:3);if(i===4)s(91,Math.min(get(b,91)>>8,10));},'Preserve native percussion source; limit shared effects and long tails.');
-  chooseMelodic(song,pool,overrides,rng);for(const i of pitched)if(!overrides[i])sculpt(song,i,edit,j);
+  chooseMelodic(song,pool,overrides,rng);for(const i of pitched)if(!overrides[i])sculpt(song,i,edit,j,rng);
   if(!overrides[1]){
    const rp=rumbleProfiles[song.genre];
    // Prefer the actual kick only if its native filter and tuning are suitable.

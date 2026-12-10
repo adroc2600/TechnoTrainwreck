@@ -6,7 +6,8 @@ function swap(current,assign,{soundSeed}={}){
  const F=root.Forge||(typeof require==='function'?require('./engine'):null);
  const next=F.generate({genre:current.genre,bpm:current.bpm,bars:current.bars,complexity:current.complexity,swing:current.swing,seed:current.seed});
  if(soundSeed!==undefined){if(!Number.isInteger(soundSeed)||soundSeed<0||soundSeed>0xffffffff)throw Error('Invalid sound seed');next.soundSeed=soundSeed;}
- assign(next); // Throws before touching the current song if a source is unavailable.
+ next.soundRerollPrevious=current.tracks.map(t=>({seed:t.nativeDesign?.seed||t.presetName,machine:t.machine,variant:t.soundVariant}));
+ assign(next); delete next.soundRerollPrevious; // Throws before touching the current song if a source is unavailable.
  const clean=notes=>structuredClone(notes||[]).map(n=>{delete n.cutoffLock;return n;});
  const withLocks=(notes,reference)=>{const locks=new Map((reference||[]).filter(n=>Number.isInteger(n.cutoffLock)).map(n=>[n.step,n.cutoffLock]));return clean(notes).map(n=>{if(locks.has(n.step))n.cutoffLock=locks.get(n.step);return n;});};
  const generatedSections=next.sections;
@@ -28,7 +29,7 @@ function swap(current,assign,{soundSeed}={}){
 // Reroll the palette independently of the composition. Try a few seeds if a
 // limited compatible library happens to select the exact same sound records.
 function reroll(current,assign,nextSeed){
- const palette=s=>JSON.stringify(s.tracks.map(t=>t.presetBytes||t.recipe||null));
+ const palette=s=>JSON.stringify(s.tracks.map(t=>t.presetBytes?t.presetBytes.slice(28,355):t.recipe||null));
  const before=palette(current);let next,seed=(nextSeed()>>>0);const previous=current.soundSeed??current.seed;
  if(seed===previous)seed=(seed+1)>>>0;
  for(let i=0;i<6;i++){
