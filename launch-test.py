@@ -45,7 +45,7 @@ with sync_playwright() as pw:
             else:
                 page.goto(SITE+entry if hosted else (ROOT/entry).as_uri(), wait_until='load')
             page.wait_for_function("document.querySelector('#autoScanState').textContent.includes('Simulated MIDI permission denied') && !document.querySelector('#generate').disabled")
-            assert '0.95' in page.title()
+            assert '0.96' in page.title()
             assert page.evaluate('song.tracks.length') == 16
             assert page.evaluate('song.sections.length') == 6
             assert not page.locator('#nativeAuto').is_enabled()

@@ -56,7 +56,7 @@ with sync_playwright() as pw:
    assert page.locator('#seed').inner_text()!=seed;assert page.locator('#nativeAuto').is_checked();assert len(dialogs)==0
    assert page.evaluate("song.designMethod==='preserved-techno'")
    before=page.evaluate('mock.reads');page.locator('#soundSource').select_option('designed');assert page.evaluate('mock.reads')==before
-   assert 'Current song verified' in page.locator('#uploadReady').inner_text()
+   assert 'Ready to upload' in page.locator('#uploadReady').inner_text()
    assert page.evaluate('ForgeNative.readSidechain(mock.patterns.get(1)).tracks')==list(range(7,16))
    assert page.evaluate('song.tracks[8].presetSelection.role')=='rumble'
    page.locator('#nativeAuto').uncheck();page.locator('#generate').click();page.wait_for_function('!document.querySelector("#generate").disabled && document.querySelector("#uploadReady").textContent.includes("Ready to upload")',timeout=90000)

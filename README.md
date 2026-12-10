@@ -4,7 +4,7 @@
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 0.95 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 0.96 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -17,6 +17,10 @@ Some results may be useful. Others may fully justify the name. The generated mus
 The real value is in taking the generated patterns apart, understanding the synthesis and sequencing choices, changing the parameters on the instrument, and eventually building your own sounds and arrangements from scratch.
 
 **Generate. Audition. Cringe. Learn. Repeat.**
+
+## 0.96 — Swap sounds without regenerating the song
+
+Switch the sound-source dropdown to apply a compatible cached library or saved kit to the current composition. The seed, notes, pitches, velocities, timing, lengths, arrangement and mutes are retained; sound-specific cutoff locks are rebuilt for matching trigs and removed for unchanged or captured presets. Mixer/FX follow the new source. The compressor settings remain as configured. Click **Apply sounds to current song** to read a missing source pattern or acquire missing library sounds without composing again. **Refresh sounds from source** reads the specified saved pattern and swaps the sounds without regenerating. A source change never writes to the DN2; use **Upload current song** explicitly. If the selected source is unavailable, the previous song remains visible and uploads of mismatched modes are blocked. When changing genres, generate a new song for that genre or return to the current song's genre before swapping sounds. Audition after swapping: unchanged notes may not fit the new sound's register, chord tuning, envelope or rumble timing. All native write safeguards remain enabled.
 
 ## 0.95 — Mixer defaults, faster verification option, and simpler source-pattern workflow
 
@@ -97,7 +101,7 @@ The graphics are teaching illustrations, not measurements of the hardware's audi
 - Elektron Digitone II and a USB data connection for hardware audition, preset scanning and native uploads.
 - Compatible preset records or an auditioned hardware kit for native sound assignment. The public release ships without private presets.
 
-Native write support is deliberately restricted in 0.95:
+Native write support is deliberately restricted in 0.96:
 
 | Digitone II firmware | Native write support |
 | --- | --- |
@@ -126,7 +130,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=0.95>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=0.96>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
