@@ -40,12 +40,12 @@ with sync_playwright() as pw:
             page.on('response', lambda r: bad.append(r.url) if r.status>=400 else None)
             if inline:
                 html = (ROOT/entry).read_text()
-                html = re.sub(r'<script src="([^"]+)"></script>', lambda m: '<script>'+ (ROOT/m[1]).read_text().replace('</script>', '<\\/script>')+'</script>', html)
+                html = re.sub(r'<script src="([^"]+)"></script>', lambda m: '<script>'+ (ROOT/m[1].split('?')[0]).read_text().replace('</script>', '<\\/script>')+'</script>', html)
                 page.set_content('<script>Object.defineProperty(navigator,"requestMIDIAccess",{value:async()=>{throw Error("Simulated MIDI permission denied")}});</script>'+html, wait_until='load')
             else:
                 page.goto(SITE+entry if hosted else (ROOT/entry).as_uri(), wait_until='load')
             page.wait_for_function("document.querySelector('#autoScanState').textContent.includes('Simulated MIDI permission denied') && !document.querySelector('#generate').disabled")
-            assert '0.97' in page.title()
+            assert '0.98' in page.title()
             assert page.evaluate('song.tracks.length') == 16
             assert page.evaluate('song.sections.length') == 6
             assert not page.locator('#nativeAuto').is_enabled()

@@ -15,7 +15,7 @@ ForgeNative.Device.prototype.write=async()=>{mock.writes++;throw Error('Unexpect
 '''
 # Select captured mode prior to initial MIDI detection to test no automatic library scan.
 def inline(m):
-    name=m[1];code=(root/name).read_text()
+    name=m[1].split('?')[0];code=(root/name).read_text()
     if name=='native.js':code+=mock
     if name=='native-ui.js':code="document.getElementById('soundSource').value='captured';\n"+code
     return '<script>'+code.replace('</script>','<\\/script>')+'</script>'

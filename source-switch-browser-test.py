@@ -5,17 +5,17 @@ from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parent
 html=(root/'index.html').read_text()
 mock='''
-window.mock={reads:[],writes:0};
+window.mock={reads:[],writes:0,patterns:new Map()};
 const inp={id:'in',name:'Digitone II',state:'connected',open:async()=>{}};
 const out={id:'out',name:'Digitone II',state:'connected',open:async()=>{},send:()=>{},clear:()=>{}};
 Object.defineProperty(navigator,'requestMIDIAccess',{value:async()=>({inputs:new Map([['in',inp]]),outputs:new Map([['out',out]])})});
 ForgeNative.Device.prototype.identity=async()=>({version:'1.12',build:'0062'});
-ForgeNative.Device.prototype.read=async function(slot){mock.reads.push(slot);let p=new Uint8Array(99840),v=new DataView(p.buffer);v.setUint32(0,4);v.setUint32(89088,0xbeefbace);v.setUint32(89092,4);p[88816]=slot;p.fill(255,18996,68148);for(let j=68148;j<88788;j+=258)p[j]=p[j+1]=255;for(let i=0;i<16;i++){let o=89148+i*359;v.setUint32(o,0xbeefbace);v.setUint32(o+4,3);p.set(new TextEncoder().encode(i===0?'TF 01 KICK':i===1?'INIT':'CUSTOM '+i),o+12);p[o+244]=i%4;v.setUint32(o+355,0xbacef00c);v.setUint16(89088+28+i*2,80-i,true)}return {payload:p,raw:ForgeNative.frame(80,slot,p)}};
-ForgeNative.Device.prototype.write=async()=>{mock.writes++;throw Error('Unexpected write')};
+ForgeNative.Device.prototype.read=async function(slot){mock.reads.push(slot);if(mock.patterns.has(slot)){const p=mock.patterns.get(slot).slice();return {payload:p,raw:ForgeNative.frame(80,slot,p)}}let p=new Uint8Array(99840),v=new DataView(p.buffer);v.setUint32(0,4);v.setUint32(89088,0xbeefbace);v.setUint32(89092,4);p[88816]=slot;p.fill(255,18996,68148);for(let j=68148;j<88788;j+=258)p[j]=p[j+1]=255;for(let i=0;i<16;i++){let o=89148+i*359;v.setUint32(o,0xbeefbace);v.setUint32(o+4,3);p.set(new TextEncoder().encode(i===0?'TF 01 KICK':i===1?'INIT':'CUSTOM '+i),o+12);p[o+244]=i%4;v.setUint32(o+355,0xbacef00c);v.setUint16(89088+28+i*2,80-i,true)}return {payload:p,raw:ForgeNative.frame(80,slot,p)}};
+ForgeNative.Device.prototype.write=async function(slot,b){mock.writes++;mock.patterns.set(slot,b.slice());return this.read(slot)};
 '''
 # Select captured mode prior to initial MIDI detection to test no automatic library scan.
 def inline(m):
-    name=m[1];code=(root/name).read_text()
+    name=m[1].split('?')[0];code=(root/name).read_text()
     if name=='native.js':code+=mock
     if name=='native-ui.js':code="for (const name of ['BD SINE 2','RUMBLE','BASS','CLAP','CLOSED HAT','OPEN HAT','PERC','CHORD','LEAD','PAD','ARP','DRONE','METALLIC','TEXTURE','ATMOS','FX']) for(const m of [0,1,2,3]){const b=new Uint8Array(359),v=new DataView(b.buffer);v.setUint32(0,0xbeefbace);v.setUint32(4,3);b.set(new TextEncoder().encode(name),12);b[244]=m;v.setUint16(94,32*256);v.setUint32(355,0xbacef00c);(window.ForgePersonalLibrary ||= []).push([...b])}\n"+code
     return '<script>'+code.replace('</script>','<\\/script>')+'</script>'
@@ -40,6 +40,8 @@ with sync_playwright() as pw:
     page.locator('#applySource').click()
     assert page.evaluate('JSON.stringify(song.tracks.map(t=>t.presetBytes))')!=old
     assert page.evaluate(composition)==before
+    assert 'patch records changed' in page.locator('#sourceFeedback').inner_text()
+    assert page.locator('#paletteDetails div').count()==16
     page.locator('#soundSource').select_option('captured')
     assert 'Selected source not applied' in page.locator('#sourceState').inner_text()
     page.locator('#quickUpload').click()
@@ -66,5 +68,27 @@ with sync_playwright() as pw:
     assert page.evaluate(composition)==before
     assert page.evaluate('mock.writes')==0
     assert not errors,errors
-    print('PASS: dropdown swaps, stale upload blocked, one-slot capture, cached return, refresh, composition and mutes retained, zero writes')
+    print('PASS: dropdown swaps, stale upload blocked, one-slot capture, cached return, refresh, composition and mutes retained, zero writes',flush=True)
+    page.locator('#soundSource').select_option('library')
+    assert page.evaluate('mock.writes')==0
+    page.locator('#uploadPalette').click()
+    page.wait_for_function("mock.writes===6 && document.querySelector('#sourceFeedback').textContent.includes('uploaded and verified')")
+    assert page.evaluate("song.tracks.every((t,i)=>t.presetBytes.every((n,j)=>n===mock.patterns.get(0)[89148+i*359+j]))")
+    first=page.evaluate('JSON.stringify(Array.from(mock.patterns.get(0).slice(89148,89148+16*359)))')
+    page.locator('#autoPalette').check()
+    page.locator('#applySource').click()
+    page.wait_for_function("mock.writes===12 && !document.querySelector('#applySource').disabled")
+    assert page.evaluate("song.tracks.every((t,i)=>t.presetBytes.every((n,j)=>n===mock.patterns.get(0)[89148+i*359+j]))")
+    assert page.evaluate('JSON.stringify(Array.from(mock.patterns.get(0).slice(89148,89148+16*359)))')!=first
+    assert page.evaluate(composition)==before
+    page.locator('#soundSource').select_option('designed')
+    page.wait_for_function("mock.writes===18 && !document.querySelector('#applySource').disabled")
+    assert page.evaluate("song.tracks.every((t,i)=>t.presetBytes.every((n,j)=>n===mock.patterns.get(0)[89148+i*359+j]))")
+    assert page.evaluate(composition)==before
+    page.locator('#autoPalette').uncheck()
+    page.locator('#applySource').click()
+    assert page.evaluate('mock.writes')==18
+    assert 'patch records changed' in page.locator('#sourceFeedback').inner_text()
+    assert not errors,errors
+    print('PASS: explicit six-pattern upload, opt-in preset reroll and mode-switch uploads, exact stored patch bytes, unchanged composition, no writes after opt-out',flush=True)
     b.close()

@@ -8,7 +8,8 @@ from playwright.sync_api import sync_playwright
 lib=json.loads(Path(fixture_path).read_text())['presets']
 fixture=[x for x in lib if x[7]==3]
 html=p.joinpath('index.html').read_text()
-for name in re.findall(r'<script src="([^"]+)"></script>',html):
+for src in re.findall(r'<script src="([^"]+)"></script>',html):
+    name=src.split('?')[0]
     code='' if name=='personal-library.js' and not p.joinpath(name).exists() else p.joinpath(name).read_text()
     if name=='native.js': code+='''
 ;window.mock={reads:0,writes:0,files:new Map(),patterns:new Map(),fail:false};
@@ -19,7 +20,7 @@ ForgeNative.Device.prototype.identity=async()=>({version:'1.12',build:'0062'});
 ForgeNative.Device.prototype.read=async function(slot){mock.reads++;let b=mock.patterns.get(slot);if(!b){b=new Uint8Array(99840);let v=new DataView(b.buffer);v.setUint32(0,4);v.setUint32(89088,0xbeefbace);v.setUint32(89092,4);b[88816]=slot;b.fill(255,18996,68148);for(let j=68148;j<88788;j+=258)b[j]=b[j+1]=255;if(window.fixture)for(let i=0;i<16;i++)b.set(fixture[(slot*16+i)%fixture.length],89148+i*359)}return {payload:b.slice(),raw:ForgeNative.frame(80,slot,b)}};
 ForgeNative.Device.prototype.write=async function(slot,b){if(mock.fail)throw Error("Simulated read-back failure");mock.writes++;mock.patterns.set(slot,b.slice());return this.read(slot)};
 '''
-    html=html.replace(f'<script src="{name}"></script>', '<script>'+code.replace('</script>','<\\/script>')+'</script>')
+    html=html.replace(f'<script src="{src}"></script>', '<script>'+code.replace('</script>','<\\/script>')+'</script>')
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('TRAINWRECK_CHROMIUM') or shutil.which('chromium') or None,args=['--no-sandbox'])
  for cached in [True,False]:

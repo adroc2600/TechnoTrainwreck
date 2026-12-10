@@ -39,5 +39,8 @@ function reroll(current,assign,nextSeed){
  }
  return {song:next,changed:false};
 }
-root.ForgeSourceSwitch={swap,reroll};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
+function trackData(t){return JSON.stringify(t?.presetBytes||t?.recipe||null)}
+function differences(before,after){return after.tracks.map((t,i)=>trackData(t)!==trackData(before?.tracks?.[i])?i:null).filter(i=>i!==null)}
+function patchId(t){let h=2166136261;for(const c of trackData(t))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16).padStart(8,'0')}
+root.ForgeSourceSwitch={swap,reroll,differences,patchId};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
 })(typeof window!=='undefined'?window:globalThis);
