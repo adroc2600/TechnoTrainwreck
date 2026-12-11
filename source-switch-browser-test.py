@@ -25,6 +25,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('TRAINWRECK_CHROMIUM') or shutil.which('chromium') or None,args=['--no-sandbox'])
     page=b.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(pre+html,wait_until='load');page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#applySource').disabled")
+    assert page.locator("#resetBeforeUpload").count()==0
     assert page.evaluate("song.designMethod==='native-seeded'")
     page.evaluate("song.sections[0].notes[0][0].vel=37;muted.add(5);render()")
     composition="JSON.stringify([song.seed,song.root,song.sections.map(s=>[s.loops,s.tracks,s.notes.map(ns=>ns.map(({cutoffLock,...n})=>n))]),[...muted]])"
@@ -74,6 +75,9 @@ with sync_playwright() as pw:
     page.locator('#uploadPalette').click()
     page.wait_for_function("mock.writes===6 && document.querySelector('#sourceFeedback').textContent.includes('uploaded and verified')")
     assert page.evaluate("song.tracks.every((t,i)=>t.presetBytes.every((n,j)=>n===mock.patterns.get(0)[89148+i*359+j]))")
+    assert page.evaluate("Array.from(mock.patterns.keys()).sort().join(',')==='0,1,2,3,4,5'")
+    assert page.evaluate("[...mock.patterns].every(([slot,p])=>ForgeNative.readCompressor(p).levels.every((n,i)=>ForgeNative.activeTracks(song,slot,[...muted]).has(i)?n===song.mixLevels[i]:n===0))")
+    assert page.evaluate("mock.reads.every(n=>n===22||(n>=0&&n<6))")
     first=page.evaluate('JSON.stringify(Array.from(mock.patterns.get(0).slice(89148,89148+16*359)))')
     page.locator('#autoPalette').check()
     page.locator('#applySource').click()

@@ -4,7 +4,7 @@
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 0.99 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 0.99.2 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -17,6 +17,14 @@ Some results may be useful. Others may fully justify the name. The generated mus
 The real value is in taking the generated patterns apart, understanding the synthesis and sequencing choices, changing the parameters on the instrument, and eventually building your own sounds and arrangements from scratch.
 
 **Generate. Audition. Cringe. Learn. Repeat.**
+
+## 0.99.2 — Clean destination patterns
+
+Normal uploads only replace the six destination pattern/kit slots. Project-wide pattern initialization is removed from `index.html` and remains available only in `index_dev.html` with its existing destructive-operation confirmations. All normal destination protection, optional backups and read-back verification remain. Each destination is rebuilt with the current song’s 16 sound records, with old sequencer trig flags, note records and parameter-lock lanes cleared before adding new events. Tracks with no notes in a section, and explicitly muted tracks, are written with mixer level 0; active tracks use the new song’s selected or captured levels. Current-song sound records stay assigned so later sections can use the same patches. Unknown destination fields and shared FX tails are not fully reset. If capturing sounds from an earlier generated pattern, check the mixer levels of any silent tracks before capture. The HTML report shows base and effective per-pattern levels separately.
+
+## 0.99.1 — Genre primer in every HTML guide
+
+All eight genre profiles now have an opening educational chapter, covering context, defining rhythmic and tonal features, differences from related styles, listening references, a practical Digitone II exercise and common pitfalls. It distinguishes app-specific tempo ranges and intended sound design from historical genre conventions and actual measured sound. The existing song-specific design and mixer chapters remain. Documentation-only update; generator, native encoder and upload logic are unchanged.
 
 ## 0.99 — Kick and timbral variation
 
@@ -113,7 +121,7 @@ The graphics are teaching illustrations, not measurements of the hardware's audi
 - Elektron Digitone II and a USB data connection for hardware audition, preset scanning and native uploads.
 - Compatible preset records or an auditioned hardware kit for native sound assignment. The public release ships without private presets.
 
-Native write support is deliberately restricted in 0.99:
+Native write support is deliberately restricted in 0.99.2:
 
 | Digitone II firmware | Native write support |
 | --- | --- |
@@ -142,7 +150,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=0.99>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=0.99.2>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
@@ -180,7 +188,7 @@ Before uploading:
 6. Enable the optional backup folder in the app before writing. Backups are off by default; without backups, overwritten data may not be recoverable.
 7. Turn down the monitoring volume before auditioning unfamiliar patches.
 
-Keep automatic upload and project-wide initialization disabled until you understand the workflow. Initialization is a separate, potentially destructive operation affecting patterns/kits across the current project. Do not use it on any project containing work you want to keep.
+Keep automatic upload disabled until you understand the workflow. Project-wide initialization is available only in the developer interface and is a separate, potentially destructive operation affecting patterns/kits across the current project. Do not use it on any project containing work you want to keep.
 
 If a transfer fails, stop and inspect the read-only recovery report and original backups. A partially completed upload can leave modified slots behind. Successful read-back verification proves that the expected bytes were returned, not that the sound is good or that every interpretation of the native format is correct.
 
