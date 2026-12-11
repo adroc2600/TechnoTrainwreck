@@ -1,22 +1,30 @@
+# Techno Trainwreck 1.0 — Genre expansion
+
+21 playable style profiles: the original eight plus Acid Techno, Ambient Techno, Bleep Techno, Breakbeat Techno, Deep Techno, Electro-Techno, Hardgroove, Schranz, Tribal Techno, Dark Techno, Peak Time Techno, Progressive Techno, Ethereal Techno. These profiles share reliable native synthesis mappings but differ in composition, groove, tone targets and educational context. Dark, Peak Time, Progressive and Ethereal are stylistic labels rather than strictly bounded genres; Berlin is a scene. Acid includes a dedicated foreground sequence and native-seeded resonance/envelope/filter-lock treatment; set mono legato and portamento manually for glides. No hardware audition or TB-303 circuit emulation is claimed. See `GENRE-RESEARCH.md`.
+
 # TECHNO TRAINWRECK
 
 **Every disaster is a learning opportunity.**
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 0.99.2 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.0 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
 ## What is Techno Trainwreck?
 
-Techno Trainwreck (formerly Techno Forge) is a personal project built through vibe coding, AI-assisted research, experimentation and a considerable amount of trial and error. It generates a techno arrangement for the Digitone II and an illustrated educational guide explaining how that arrangement was constructed.
+Techno Trainwreck is a personal project built through vibe coding, AI-assisted research, experimentation and a considerable amount of trial and error. It generates a techno arrangement for the Digitone II and an illustrated educational guide explaining how that arrangement was constructed.
 
 Some results may be useful. Others may fully justify the name. The generated music is intended as a **starting point for experimentation**, not as a finished track or a replacement for musical judgment.
 
 The real value is in taking the generated patterns apart, understanding the synthesis and sequencing choices, changing the parameters on the instrument, and eventually building your own sounds and arrangements from scratch.
 
 **Generate. Audition. Cringe. Learn. Repeat.**
+
+## 1.0 — Release validation
+
+Synthetic test fixtures: 63 genre introductions, 1,512 expansion encodes (126 distinct TTW pattern/kit titles, 216 exact acid cutoff locks), 756 dirty destination encodes, 756 captured-kit encodes, 4,032 sidechain encodes, 126 source swaps, 168 sound rerolls, 84 HTML report configurations and 2,087 encoder lock comparisons passed. Hardware audition, live upload and full browser regression were not performed. Private-fixture tests were not run. New hardware names use TTW; existing saved user sound names are intentionally retained.
 
 ## 0.99.2 — Clean destination patterns
 
@@ -83,7 +91,7 @@ The project is most useful when you treat the Digitone II as the actual instrume
 
 ## Features
 
-- **Eight techno styles:** Detroit, Hard, Dub, Classic, Hypnotic, Industrial, Minimal and Melodic Techno.
+- **21 techno style profiles:** Detroit, Hard, Dub, Classic, Hypnotic, Industrial, Minimal, Melodic, Acid, Ambient, Bleep, Breakbeat, Deep, Electro-Techno, Hardgroove, Schranz, Tribal, Dark, Peak Time, Progressive and Ethereal. See `GENRE-RESEARCH.md` for distinctions and sources.
 - **16-track arrangements:** seven drum/percussion roles, bass, rumble and seven melodic, atmospheric or transition roles.
 - **Six linked patterns:** Intro, Groove, Breakdown, Build, Peak and Outro. Choose 1, 2, 4 or 8 bars per pattern.
 - **Machine-specific sound design:** native-seeded edits to compatible Digitone II presets, including role-specific oscillator, envelope, filter and effects shaping.
@@ -96,6 +104,8 @@ The project is most useful when you treat the Digitone II as the actual instrume
 The instrument produces the actual audio. This is not a software synthesizer or a finished audio renderer. Native parameter programming and legacy live MIDI playback are separate workflows.
 
 ## The educational HTML guide
+
+Every guide opens with the chosen style’s history, defining musical traits, listening references and production exercises. The Acid Techno guide also includes a dedicated accent, filter and glide laboratory.
 
 The guide is arguably the most useful part of the project. Export it using **Export illustrated HTML guide** after generating a song. Automatic guide export is off by default.
 
@@ -121,7 +131,7 @@ The graphics are teaching illustrations, not measurements of the hardware's audi
 - Elektron Digitone II and a USB data connection for hardware audition, preset scanning and native uploads.
 - Compatible preset records or an auditioned hardware kit for native sound assignment. The public release ships without private presets.
 
-Native write support is deliberately restricted in 0.99.2:
+Native write support is deliberately restricted in 1.0:
 
 | Digitone II firmware | Native write support |
 | --- | --- |
@@ -150,7 +160,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=0.99.2>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.0>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
@@ -170,7 +180,7 @@ The developer interface is `index_dev.html` alongside the production page in any
 No private presets are included. On a fresh browser profile, connect the Digitone II over USB and allow MIDI/SysEx access. The default native-seeded mode automatically scans the current project's 128 pattern kits (read only), then checks +Drive sound banks if any roles remain uncovered. Save your project and stop playback before connecting. If coverage is insufficient, load a factory/demo project if available or import compatible sounds, then use **Scan again**. Return to a disposable scratch project before uploading.
 
 - Scans cache preset records locally in browser storage (`forge-library-v1`). They do not write `personal-library.js` or upload records to a cloud service.
-- **Save sound library** downloads `forge-sound-library.json`; **Import presets / library** restores a compatible JSON export. Keep your backup private. The cache belongs to the browser profile and launch origin/path; clearing site data removes it.
+- **Save sound library** downloads `trainwreck-sound-library.json`; **Import presets / library** restores a compatible JSON export. Keep your backup private. The cache belongs to the browser profile and launch origin/path; clearing site data removes it.
 - `library.js` is application code and must stay in the repository. `personal-library.js` is a legacy optional local preset bundle, not a scan output. Select it through **Import presets / library** if you have one. Only the literal `window.ForgePersonalLibrary` JSON array is accepted; no JavaScript is executed. It is never automatically requested or required, even on localhost.
 - `.gitignore` excludes private preset bundles, library JSON, exports, hardware backups, and release ZIPs. It does not remove files already committed to Git history. Review diagnostics and generated files before publishing.
 
@@ -227,7 +237,7 @@ This project was **vibe coded with AI assistance**. Research and iterative testi
 - Shared delay/reverb and the Digitone II's shared 16-voice pool limit independent routing and simultaneous voices. The rumble is an approximation of a conventional processed techno rumble, not a separately resampled wet-only audio track.
 - Newer or unrecognized firmware is not supported for native writes. Community-derived parameter mappings can be incomplete or incorrect.
 - The latest release has not undergone a complete live hardware upload or audio audition. Some legacy tests require private fixtures; others have outstanding failures.
-- The current app preserves some internal `Forge` names, storage keys and `TF` hardware markers for backward compatibility.
+- New pattern and kit names use the TTW prefix (e.g. TTW ACID GROOVE), within the 16-character device limit. Older app-generated patterns remain eligible for protected overwrites; legacy storage keys and import identifiers are retained internally for compatibility. Existing user preset names are preserved, and hardware Song Mode entries are not written.
 
 ### Research and acknowledgments
 
@@ -267,7 +277,7 @@ node project-reset-test.js
 The native-seeded design and library-dependent tests require compatible preset fixtures. Without one, these tests print an explicit SKIP rather than fail or claim to pass. To run them using your own exported JSON:
 
 ```bash
-export TRAINWRECK_LIBRARY_JSON=/path/to/forge-sound-library.json
+export TRAINWRECK_LIBRARY_JSON=/path/to/trainwreck-sound-library.json
 node design-test.js
 node rumble-native-test.js
 node melodic-transition-test.js

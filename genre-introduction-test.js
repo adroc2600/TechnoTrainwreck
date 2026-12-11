@@ -24,4 +24,4 @@ for(const genre of Object.keys(F.genres))for(const mode of ['designed','library'
  if(genre==='Dub Techno'&&mode==='designed'&&process.argv[2])fs.writeFileSync(process.argv[2],html);
  count++;
 }
-assert.equal(intros.size,8);console.log(`${count} genre introductions across eight genres and three source modes; content, ordering, navigation and read-only checks passed.`);
+assert.equal(intros.size,Object.keys(F.genres).length);console.log(`${count} genre introductions across all genres and three source modes; content, ordering, navigation and read-only checks passed.`);

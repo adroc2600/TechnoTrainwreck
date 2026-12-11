@@ -15,6 +15,7 @@ const palettes={
  'Minimal Techno':{rumble:[28,5,0,60,18,35,12,1,2.25],bass:[8,88,1,70,33,62,8,0],chord:[34,80,4,75,20,0,8,9,6],lead:[18,78,3,73,19,0,7,7,5],arp:[5,82,1,70,18,0,7,6,4],space:[5,9],why:'Clear dry bass and tiny plucks leave audible gaps. The rumble is deliberately low in the mix and only used in the outro.'},
  'Melodic Techno':{rumble:[31,10,7,68,16,42,27,1,2.5],bass:[28,83,6,78,38,68,10,3],chord:[72,75,6,77,38,39,18,41,29],lead:[81,88,8,78,43,60,18,39,26],arp:[38,81,5,81,24,8,10,28,18],space:[25,35],why:'Stable low notes support a progression, with soft saw-like leads and upper chord voices. The low tail is a transition color rather than a competing melodic bass.'}
 };
+for(const [name,parent] of Object.entries({"Acid Techno":"Classic Techno","Ambient Techno":"Dub Techno","Bleep Techno":"Minimal Techno","Breakbeat Techno":"Detroit","Deep Techno":"Hypnotic Techno","Electro-Techno":"Detroit","Hardgroove":"Detroit","Schranz":"Hard Techno","Tribal Techno":"Detroit","Dark Techno":"Hypnotic Techno","Peak Time Techno":"Hard Techno","Progressive Techno":"Melodic Techno","Ethereal Techno":"Melodic Techno"}))palettes[name]={...palettes[parent]};
 const defs={1:'Kick-derived filtered tail',2:'Stable dry bass',7:'Chord punctuation',8:'Primary tonal hook',9:'Quiet supporting wash',10:'Short repeating pluck',11:'Narrow background drone',12:'Sparse metallic accent',13:'Filtered rhythmic counterpoint',14:'Phrase-end swell'};
 function apply(song){const p=palettes[song.genre],hard=song.genre==='Hard Techno',industrial=song.genre==='Industrial Techno',dub=song.genre==='Dub Techno',hyp=song.genre==='Hypnotic Techno',mel=song.genre==='Melodic Techno',det=song.genre==='Detroit',minimal=song.genre==='Minimal Techno';
  const variant=song.voicingStudy?.variant==='bright'?3:song.voicingStudy?.variant==='round'?-3:0;
@@ -22,7 +23,7 @@ function apply(song){const p=palettes[song.genre],hard=song.genre==='Hard Techno
  // Use the already-generated kick as an original source, not a +Drive preset or a bass note.
  const [cut,fold,drive,dec,atk,level,wet,onset,gate]=p.rumble;
  let v={...kick.recipe.params};Object.assign(v,{34:Math.min(16,v[34]),35:Math.max(5,Math.round(v[35]*.27)),36:fold,38:Math.min(10,v[38]),44:Math.min(8,v[44]),48:0,49:0,50:0,51:0,52:40,53:22,54:hard||industrial?8:0,55:0,56:dec,57:110,58:0,59:1,60:0,61:0,62:0,74:cut,75:hard||industrial?11:5,76:64,78:0,79:32,80:0,81:20,82:0,83:0,84:127,87:atk,88:127,89:dec,90:0,91:18,92:0,93:0,94:wet,95:64,96:level,97:1,98:1,101:0,102:0,104:drive,29:64,30:64,31:64});
- rumble.machine='FM Drum';rumble.recipe={engine:2,params:v};rumble.presetName='TF 02 KICK TAIL';rumble.mod=0;rumble.soundDesign=defs[1]+' / '+(hard||industrial?'driven':hyp?'rolling':'restrained');
+ rumble.machine='FM Drum';rumble.recipe={engine:2,params:v};rumble.presetName='TTW 02 KICK TAIL';rumble.mod=0;rumble.soundDesign=defs[1]+' / '+(hard||industrial?'driven':hyp?'rolling':'restrained');
  // The sound has its own dry path; the reverb is a shared send, not a resampled isolated return.
  song.rumbleDesign={kind:'kick-derived FM Drum',onset,gate,why:p.why,wetSend:wet,bodyDecay:dec,fold,drive,cutoff:cut,sourcePitch:kick.notes[0].pitches[0],sharedReturn:true};
  // Use a kick-synchronous trigger one sixteenth after each kick. Derive actual notes from each section.

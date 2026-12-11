@@ -41,3 +41,6 @@ techno-trainwreck-*.json
 techno-trainwreck-*.html
 techno-trainwreck-*.txt
 *.dn2pst
+
+# New release diagnostics and exports
+trainwreck-*.json

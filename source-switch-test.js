@@ -18,7 +18,7 @@ let count=0;for(const genre of Object.keys(F.genres))for(const seed of [11,27]){
  const designed=Swap.swap(captured,s=>{S.plan(s);B.assign(s,library,3,{},true,true)});assert.deepEqual(notes(designed),before);assert.equal(designed.designMethod,'native-seeded');assert.equal(designed.capturedMix,undefined);assert.equal(JSON.stringify(designed.tracks.map(t=>t.presetBytes)),bytes);
  assert(Report.make(designed).includes('Sound-source comparison'));assert.throws(()=>Swap.swap(song,()=>{throw Error('missing')}),/missing/);assert.deepEqual(notes(song),before);count+=3;
 }
-console.log('PASS: '+count+' source swaps, all eight genres; edited notes, seed, sidechain, arrangement and captured bytes retained; no stale captured state or locks.');
+console.log('PASS: '+count+' source swaps, all configured genres; edited notes, seed, sidechain, arrangement and captured bytes retained; no stale captured state or locks.');
 
 // Separate palette randomness from composition, and handle a fixed library honestly.
 let rerolls=0;for(const genre of Object.keys(F.genres))for(const mode of [false,true]){
@@ -40,4 +40,4 @@ const fixed=F.generate({genre:Object.keys(F.genres)[0],bpm:137,bars:2,complexity
 S.plan(fixed);B.assign(fixed,library,3,{},true,false);
 const fixedResult=Swap.reroll(fixed,s=>{s.tracks.forEach((t,i)=>t.presetBytes=fixed.tracks[i].presetBytes.slice())},()=>43);
 assert.equal(fixedResult.changed,false);assert.deepEqual(notes(fixedResult.song),notes(fixed));
-console.log('PASS: '+rerolls+' independent rerolls across eight genres and both modes; fixed-palette limitation detected.');
+console.log('PASS: '+rerolls+' independent rerolls across all configured genres and both modes; fixed-palette limitation detected.');

@@ -1,8 +1,8 @@
-"""Local-only HTTP server. Never cache app assets across Forge releases."""
+"""Local-only HTTP server. Never cache app assets across Trainwreck releases."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import sys
 
-class ForgeHandler(SimpleHTTPRequestHandler):
+class TrainwreckHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
         self.send_header('Pragma', 'no-cache')
@@ -15,4 +15,4 @@ class ForgeHandler(SimpleHTTPRequestHandler):
         return super().send_head()
 
 if __name__ == '__main__':
-    ThreadingHTTPServer(('127.0.0.1', int(sys.argv[1])), ForgeHandler).serve_forever()
+    ThreadingHTTPServer(('127.0.0.1', int(sys.argv[1])), TrainwreckHandler).serve_forever()
