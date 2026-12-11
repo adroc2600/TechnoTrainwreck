@@ -1,4 +1,4 @@
-# Techno Trainwreck 1.0 — Genre expansion
+# Techno Trainwreck 1.0.1 — Dedicated acid voice
 
 21 playable style profiles: the original eight plus Acid Techno, Ambient Techno, Bleep Techno, Breakbeat Techno, Deep Techno, Electro-Techno, Hardgroove, Schranz, Tribal Techno, Dark Techno, Peak Time Techno, Progressive Techno, Ethereal Techno. These profiles share reliable native synthesis mappings but differ in composition, groove, tone targets and educational context. Dark, Peak Time, Progressive and Ethereal are stylistic labels rather than strictly bounded genres; Berlin is a scene. Acid includes a dedicated foreground sequence and native-seeded resonance/envelope/filter-lock treatment; set mono legato and portamento manually for glides. No hardware audition or TB-303 circuit emulation is claimed. See `GENRE-RESEARCH.md`.
 
@@ -8,9 +8,13 @@
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.0 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.0.1 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
+
+## 1.0.1 — Acid Techno correction
+
+Generated Acid Techno now requires a compatible Wavetone sound template for T08 (unless manually overridden). The engine explicitly programs a single primary saw or square target, LP4, centered pitch/offset, no secondary oscillator/noise/interaction, short filter envelope, mono legato and legato-only portamento, with accent cutoff locks and short/overlapping notes. No inherited arp or performance modulation. Existing and captured sound modes remain unmodified. Missing Wavetone coverage is reported instead of pretending a generic FM patch is a 303. Raw values are community-derived device codes, not calibrated times or an authentic 303 circuit model. Hardware audition and live USB verification are still required. See GENRE-RESEARCH.md.
 
 ## What is Techno Trainwreck?
 
@@ -160,7 +164,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.0>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.0.1>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 

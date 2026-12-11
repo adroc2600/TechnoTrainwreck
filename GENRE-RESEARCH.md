@@ -163,3 +163,14 @@ The native-seeded profiles use compatible templates and shared lower-level patch
 - [Roland: Mastering the TB-303 sequencer](https://articles.roland.com/mastering-the-tb-303-sequencer-in-roland-cloud/) — accents affect amplitude and filter brightness; slides are connected-note behavior.
 - [Roland: Beyond Acid](https://articles.roland.com/beyond-acid-pushing-the-tb-303-into-new-sonic-territory/) — short envelopes, selective accents and glide.
 - [Acid Techno history](https://undergroundtalent.co.uk/acid-techno-history-sound-records/) — acid house roots and London free-party tradition.
+
+## 1.0.1 — Acid voice correction
+
+The prior recipe inherited waveform/table choice, filter machine, oscillator offset, play mode, portamento and performance modulation from unrelated bass templates. Replacing a filter cutoff alone could not reliably create a classic acid voice. The dedicated Wavetone design selects a primary single saw/square target (coarse native 80/120, inferred from the primary waveform ordering and local corpus), neutral phase distortion and linear offset (50), LP4, short positive filter envelope and no competing oscillator/noise. It uses actual mono-legato and legato-only portamento setup bytes and the mapped PORT/PTIM words. Velocity affects volume, and brighter cutoff locks approximate accented notes without claiming to emulate the original accent circuit. The pitch patterns are original, tonic-focused cells, not transcriptions. No private preset data is shipped. Actual sound and glide behavior remain unverified on hardware; the mappings are community-derived rather than an official API.
+
+Additional sources consulted:
+- Roland: [TB-303 sequencer, accents and slides](https://articles.roland.com/mastering-the-tb-303-sequencer-in-roland-cloud/).
+- [Roland TB-303 history and design](https://www.rolandus.com/blog/2013/03/28/tb-303-acid-flashback/).
+- Elektronauts: [Digitone II 303 sound](https://www.elektronauts.com/t/digitone-ii-303-sound/231698) and [Wavetone LP4/mono-legato recipe discussion](https://www.elektronauts.com/t/introducing-digitone-ii/222203?page=101), community advice, not an official guarantee.
+- Elektron Digitone II manual, Wavetone and preset setup sections, via [manual text](https://manuals.plus/m/1472378fa2958ed6badd83059d47a0ee97a259cb858b9d94a28f19cdf500a04e).
+- XRCST, [SYXGRID](https://github.com/xrcstrecords/syxgrid-digitone-ii), v24.38 community-measured filter-machine and preset setup offsets and parameter facts (format documentation CC BY 4.0; application AGPL). Independently authored implementation; no external application code or user preset dumps bundled. Local preset corpus used only to check plausible stored values and layout consistency.

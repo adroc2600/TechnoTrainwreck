@@ -39,10 +39,10 @@ const family={
 };
 const sharedFamily={11:['WARMING BRASS','CHORDS OF CANADA'],13:['PINCH','STUB'],14:['GENTLE HISS','FX GENTLE HISS']};
 const pitched=[2,7,8,9,10,11,13,14];
-const melodicLabels={29:'LFO 1 depth (64 neutral)',30:'LFO 2 depth (64 neutral)',31:'LFO 3 depth (64 neutral)',78:'Filter attack',79:'Filter decay',80:'Filter sustain',81:'Filter release',101:'Bit reduction',102:'Sample-rate reduction'};
+const melodicLabels={99:'Portamento enable',100:'Portamento time',85:'Filter envelope reset',86:'Amp delay',105:'Base/width routing',106:'Overdrive routing',29:'LFO 1 depth (64 neutral)',30:'LFO 2 depth (64 neutral)',31:'LFO 3 depth (64 neutral)',78:'Filter attack',79:'Filter decay',80:'Filter sustain',81:'Filter release',101:'Bit reduction',102:'Sample-rate reduction'};
 const machineLabels={
  'FM Tone':{34:'Carrier ratio C index',35:'Operator A ratio index',37:'Harmonics',38:'Operator detune',39:'FM feedback',43:'Operator A attack',44:'Operator A decay',45:'Operator A end',46:'Operator A modulation level',47:'Operator B attack',48:'Operator B decay',49:'Operator B end',50:'Operator B modulation level',70:'Operator A key tracking',71:'Operator B1 key tracking',72:'Operator B2 key tracking'},
- Wavetone:{33:'Oscillator 1 tuning',37:'Oscillator 1 phase distortion',38:'Oscillator 1 level',39:'Oscillator 2 tuning',43:'Oscillator 2 phase distortion',44:'Oscillator 2 level',45:'Oscillator interaction mode',46:'Oscillator drift',51:'Noise level'},
+ Wavetone:{33:'Oscillator 1 tuning',34:'Oscillator 1 waveform',35:'Oscillator 1 wavetable',36:'Oscillator 1 linear offset',56:'Master tune',57:'Master fine',37:'Oscillator 1 phase distortion',38:'Oscillator 1 level',39:'Oscillator 2 tuning',43:'Oscillator 2 phase distortion',44:'Oscillator 2 level',45:'Oscillator interaction mode',46:'Oscillator drift',51:'Noise level'},
  Swarmer:{33:'Main tuning',34:'Swarm detune',37:'Swarm mix',39:'Swarm animation',40:'Noise modulation'},
  'FM Drum':{34:'Pitch sweep time',35:'Pitch sweep depth',36:'Wavefold',38:'Feedback',44:'Operator A modulation',48:'Operator B modulation',54:'Noise level',55:'Transient level',56:'Body decay',57:'Body level'}
 };
@@ -63,7 +63,29 @@ const kickVariants=[
  {name:'Long driven body',body:120,transient:29,fold:36,drive:42,decay:99,sweep:52}
 ];
 function pickVariant(song,i,options,rng){const F=root.Forge||(typeof require==='function'?require('./engine'):null),prev=song.soundRerollPrevious?.[F.inverse[i]]?.variant;let choices=options.filter(v=>v.name!==prev);return choices[Math.floor(rng()*choices.length)];}
-function sculpt(song,i,edit,j,rng){const t=song.tracks[i],m=t.machine,[cut,drive,bright,wet]=melodicStyle[song.genre],dub=song.genre==='Dub Techno',hard=/Hard|Industrial/.test(song.genre),mel=song.genre==='Melodic Techno';
+// Dedicated acid voice, based on the documented Wavetone/LP4 panel and
+// SYXGRID's measured preset setup offsets (see GENRE-RESEARCH.md).
+// This is an independently authored recipe, not an imported factory patch.
+function acidVoice(song,i,edit,rng){
+ const t=song.tracks[i];if(t.machine!=='Wavetone')throw Error('Generated Acid Techno needs a compatible Wavetone template; import or scan more sounds.');
+ const variants=[{name:'Classic saw squelch',wave:80,pd:50,cut:40,res:91,env:104,dec:35,drive:18,glide:28},{name:'Hollow square acid',wave:120,pd:50,cut:43,res:100,env:109,dec:40,drive:24,glide:32},{name:'Driven saw acid',wave:80,pd:50,cut:36,res:99,env:112,dec:43,drive:39,glide:35}];
+ const v=pickVariant(song,i,variants,rng),before=t.presetBytes.slice();t.soundVariant=v.name;
+ const why=v.name+': a single primary saw/square oscillator, centered tune and linear offset, no oscillator interaction, LP4 filter, high resonance and a short positive filter envelope. Mono legato with legato-only glide; short gates retrigger and overlapping gates connect. Velocity changes loudness and cutoff locks brighten accents. No inherited arp or modulation routing. Hardware audition required.';
+ edit(i,(set,b)=>{
+  const params={29:64,30:64,31:64,33:64,34:v.wave,35:0,36:50,37:v.pd,38:120,39:64,40:0,41:0,42:50,43:50,44:0,45:0,46:0,47:0,51:0,56:64,57:64,73:0,74:v.cut,75:v.res,76:v.env,77:0,78:0,79:v.dec,80:0,81:14,82:0,83:12,84:127,85:1,86:0,87:0,88:127,89:49,90:76,91:7,92:0,93:9,94:0,95:64,96:112,97:1,98:1,99:64,100:v.glide,101:0,102:0,103:0,104:v.drive,105:0,106:1};
+  for(const [id,value] of Object.entries(params))set(+id,value);
+  // Explicitly select filter machine and play/portamento setup. These are
+  // separate one-byte fields, NOT parameter words.
+  for(const [off,value] of Object.entries({245:1,246:2,251:0,324:3,325:0,326:100,327:2,328:0,329:1,330:0,331:0}))b[+off]=value;
+  // Remove inherited performance mod assignments, which could alter pitch,
+  // level or timbre independently of the sequencer. Preserve all other bytes.
+  b.fill(0,252,324);
+ },why);
+ t.nativeDesign.byteChanges=[];for(let off=244;off<355;off++)if(before[off]!==t.presetBytes[off])t.nativeDesign.byteChanges.push({offset:off,before:before[off],after:t.presetBytes[off]});
+ t.acidVoice={wave:v.wave===80?'Saw target':'Square target',filter:'Lowpass 4',playMode:'MONO LEGATO',portamento:'ON / LEGATO ONLY / GLIDE / CONSTANT TIME',glideRaw:v.glide,velocity:'LIN',arp:'OFF',why};
+ t.melodicDesign={role:t.name,machine:t.machine,why,filterLock:true,noise:false};
+}
+function sculpt(song,i,edit,j,rng){if(song.genre==='Acid Techno'&&i===2)return acidVoice(song,i,edit,rng);const t=song.tracks[i],m=t.machine,[cut,drive,bright,wet]=melodicStyle[song.genre],dub=song.genre==='Dub Techno',hard=/Hard|Industrial/.test(song.genre),mel=song.genre==='Melodic Techno';
  // cutoff, resonance, filter envelope, filter decay, attack, decay, sustain, release, base, amp volume, drive, chorus, delay, reverb
  const roles={2:[cut-7,9,78,30,0,36,82,9,0,111,drive,0,0,0],7:[cut,12,dub?85:77,dub?36:25,1,dub?40:28,dub?23:27,dub?25:15,17,102,drive*.45,0,dub?79:wet+10,dub?48:wet*.65],8:[cut+10,9,75,33,2,40,72,mel?25:15,21,102,drive*.55,0,wet*.65+9,wet*.45],9:[cut-5,5,67,63,45,76,100,45,27,92,drive*.12,12,wet*.35,wet*.8+19],10:[cut+4,11,82,21,0,22,15,11,22,100,drive*.38,0,wet*.65+5,wet*.5],11:[cut-12,5,64,60,34,64,101,36,22,88,drive*.15,0,wet*.3,wet*.6+9],13:[cut+1,13,80,24,0,26,27,11,31,91,drive*.4,0,wet*.5,wet*.4],14:[cut+14,8,73,46,26,55,70,33,36,90,drive*.12,0,wet*.55+12,wet*.8+14]};
  const v=pickVariant(song,i,variants,rng);t.soundVariant=v.name;const a=roles[i].slice(),style=song.composition?.variation?.style;const tone=style==='Deep pocket'?-8:style==='Rolling motion'?6:style==='Evolving machine funk'?3:0;
@@ -72,12 +94,12 @@ function sculpt(song,i,edit,j,rng){const t=song.tracks[i],m=t.machine,[cut,drive
  a[0]+=v.cut;a[1]+=v.res;a[3]+=v.dec;a[5]+=v.dec;a[7]+=v.rel;
  if(i===2){a[7]=Math.min(14,a[7]);a[0]=Math.max(35,a[0]);}
  if([7,10,13].includes(i)){a[7]=Math.min(30,a[7]);a[5]=Math.max(12,a[5]);}
- const acid=song.genre==='Acid Techno'&&i===2,noise=i===14&&/HISS/i.test(t.presetName),pad=[9,11,14].includes(i);let why;
+ const noise=i===14&&/HISS/i.test(t.presetName),pad=[9,11,14].includes(i);let why;
  if(m==='FM Tone')why='FM Tone: retain native algorithm, B ratio word and X/Y output blend; use a unity carrier, harmonic A ratio, bounded A/B modulation, low feedback and a role-shaped spectral envelope. '+(pad?'Slow spectral movement supports the sustained layer.':'Modulation brightness decays before or with the amplitude so the note has a clear attack and a simpler body.');
  else if(m==='Wavetone')why=noise?'Wavetone: retain the native noise source, shape its bandwidth and slow swell; no pitched oscillator added.':'Wavetone: retain waveform/table selection, center both oscillator tunes, use a dominant main oscillator and a quieter second oscillator, moderate phase distortion and remove uncontrolled interaction/noise. This is subtractive/waveshaping synthesis, not FM Tone.';
  else if(m==='Swarmer')why='Swarmer: retain native waveforms and main-octave selection, center pitch, constrain swarm mix/detune, and use subtle animation. Short roles have a compact envelope; sustained roles use slow attack and a longer release.';
  else why='FM Drum melodic fallback: suppress the pitch sweep, transient and noise; retain native ratios and use a controlled tonal body rather than a drum hit.';
- if(acid)why+=' Acid foreground: high resonance, positive short filter envelope, dry centered mono-note phrase, velocity/cutoff accents and modest filtered delay. Native waveform and voice setup are inherited; configure legato and portamento manually.';
+
  edit(i,(set,b)=>{const ids=[74,75,76,79,87,89,90,91,83,96,104,92,93,94];ids.forEach((id,k)=>{if([74,75,76,79].includes(id)&&![0,1].includes(b[245]))return;set(id,a[k]+(id===74?j():0));});if(b[245]===0)set(77,0);if([0,1].includes(b[245])){set(78,pad?18:0);set(80,pad?55:0);set(81,a[7]);set(82,0);}if(i===14)set(83,0);set(84,127);set(87,a[4]);set(88,0);set(97,1);set(98,1);set(95,i===2?64:i===13?58:i===10?68:64);set(101,0);set(102,0);
   // Strong inherited LFO depth was a frequent source of wildly changing pitch/filter/level.
   // Neutralize the mapped depths only; destination/shape and all unmapped fields remain native.
@@ -86,7 +108,7 @@ function sculpt(song,i,edit,j,rng){const t=song.tracks[i],m=t.machine,[cut,drive
   else if(m==='Wavetone'){set(33,64);set(39,64);if(!noise){set(37,50+(hard?8:2)+v.phase);set(43,50+Math.round(v.phase*.5));set(38,110);set(44,Math.max(8,(i===2?30:pad?65:48)+v.osc));set(45,0);set(46,pad?5:0);set(51,0);}else{set(38,0);set(44,0);set(51,110);}}
   else if(m==='Swarmer'){set(33,64);set(34,Math.max(3,Math.min(24,(pad?19:hard?16:9)+v.det)));set(37,(pad?80:hard?58:45)+v.swarm);set(39,pad?21:6);set(40,0);}
   else if(m==='FM Drum'){set(34,0);set(35,0);set(36,hard?14:4);set(38,hard?12:4);set(44,bright);set(48,Math.max(8,bright-12));set(54,0);set(55,0);set(56,pad?110:72);set(57,115);}
-  if(song.genre==='Acid Techno'&&i===2&&[0,1].includes(b[245])){set(74,44+v.cut);set(75,78+Math.round(v.res/2));set(76,100);set(78,0);set(79,32+v.dec);set(80,0);set(81,8);set(87,0);set(89,44);set(90,20);set(91,8);set(104,24+Math.round(v.fb/2));set(93,12);set(94,0);if(m==='Wavetone'){set(38,120);set(44,0);set(37,66+v.phase);set(51,0);}if(m==='FM Tone'){set(35,3);set(46,42+v.fm);set(50,10);set(39,9);}}
+
  },v.name+' timbral variation. '+why+' '+(i===2?'Centered dry bass; leave kick and rumble room.':i===7?'A real sequenced minor/genre chord with fast attack, short gate, filtered source and controlled echo.':i===8?'A focused monophonic hook, not a competing full-width pad.':i===10?'Short articulated single-note pulse, separate from chord hits.':i===14?'Quiet transition swell; neutral base/width (0/127) avoids unintended extra filtering.':'Supporting layer, not a second lead.'));
  t.melodicDesign={role:t.name,machine:m,why,filterLock:[0,1].includes(t.presetBytes[245])&&(i!==2||song.genre==='Acid Techno')&&!noise,noise};
 }
@@ -201,7 +223,7 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
  // Avoid stacking wet tail on low end and keep master drive neutral. Delay time
  // untouched: native time-to-note calibration is not established here.
  song.kitFX.masterDrive=0;song.kitFX.patternVolume=82;if(dub){song.kitFX.feedback=54;song.kitFX.delayVolume=100;}else if(minimal){song.kitFX.feedback=20;song.kitFX.delayVolume=100;}
- linkedArrangement(song,overrides,designed);(root.ForgeComposition||(typeof require==='function'?require('./composition'):null)).special(song,{designed,overrides});if(['Breakbeat Techno','Electro-Techno'].includes(song.genre)){delete song.rumbleDesign;}if(song.genre==='Acid Techno'){if(song.rumbleDesign)song.rumbleDesign.why+=' Acid uses this tail only in the outro, not underneath the main acid cell.';levels[2]=100;levels[7]=35;levels[8]=34;levels[10]=30;song.productionStudy.goal+=' Acid T08 is the foreground in Intro through Peak; use manual MONO LEGATO/portamento to audition glides. ';}if(designed){const melodicLevels={7:dub?67:58,8:52,9:38,10:56,11:32,13:34,14:36};for(const [i,level] of Object.entries(melodicLevels))levels[i]=song.genre==='Acid Techno'?Math.min(level,38):level;}
+ linkedArrangement(song,overrides,designed);(root.ForgeComposition||(typeof require==='function'?require('./composition'):null)).special(song,{designed,overrides});if(['Breakbeat Techno','Electro-Techno'].includes(song.genre)){delete song.rumbleDesign;}if(song.genre==='Acid Techno'){if(song.rumbleDesign)song.rumbleDesign.why+=' Acid uses this tail only in the outro, not underneath the main acid cell.';levels[2]=100;levels[7]=35;levels[8]=34;levels[10]=30;song.productionStudy.goal+=' Acid T08 is the foreground in Intro through Peak; generated Wavetone uses programmed mono-legato and legato-only portamento; verify glide and filter behavior on hardware. ';}if(designed){const melodicLevels={7:dub?67:58,8:52,9:38,10:56,11:32,13:34,14:36};for(const [i,level] of Object.entries(melodicLevels))levels[i]=song.genre==='Acid Techno'?Math.min(level,38):level;}
  const expanded=["Acid Techno", "Ambient Techno", "Bleep Techno", "Breakbeat Techno", "Deep Techno", "Electro-Techno", "Hardgroove", "Schranz", "Tribal Techno", "Dark Techno", "Peak Time Techno", "Progressive Techno", "Ethereal Techno"].includes(song.genre);if(expanded){const C=root.ForgeComposition||(typeof require==='function'?require('./composition'):null),target=C.profiles[song.genre].levels;for(let i=0;i<16;i++){if(i===1&&song.rumbleDesign)continue;levels[i]=target[i];}}
  for(let i=0;i<16;i++){let sec=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);t[i].notes=sec?JSON.parse(JSON.stringify(sec.notes[i])):[];}
  return song;

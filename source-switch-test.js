@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),F=require('./engine'),N=require('./na
 const fx={...N.FX,...N.RUMBLE_FX};
 // Synthetic tagged sounds: enough role coverage without distributing a private library.
 const names=['BD SINE 2','RUMBLE','BASS','CLAP','CLOSED HAT','OPEN HAT','PERC','CHORD','LEAD','PAD','ARP','DRONE','METALLIC','TEXTURE','ATMOS','FX'];
-function raw(name,i,version){const b=new Uint8Array(359),v=new DataView(b.buffer);v.setUint32(0,0xbeefbace);v.setUint32(4,version);b.set(Buffer.from(name),12);b[244]=i===0||i===1?2:i%4;v.setUint16(28+2*33,32*256);v.setUint32(355,0xbacef00c);return [...b]}
+function raw(name,i,version){const b=new Uint8Array(359),v=new DataView(b.buffer);v.setUint32(0,0xbeefbace);v.setUint32(4,version);b.set(Buffer.from(name),12);b[244]=i%4;v.setUint16(28+2*33,32*256);v.setUint32(355,0xbacef00c);return [...b]}
 const fixture=process.env.TRAINWRECK_LIBRARY_JSON;
 const library=fixture?JSON.parse(require('fs').readFileSync(fixture)).presets.map(b=>B.preset(b)) : names.flatMap(n=>[0,1,2,3].map(i=>B.preset(raw(n,i,3))));
 function notes(song){const clone=structuredClone({seed:song.seed,root:song.root,bpm:song.bpm,bars:song.bars,swing:song.swing,sidechain:song.sidechain,sections:song.sections,notes:song.tracks.map(t=>t.notes)});delete clone.sections[0].transitionNote;for(const sec of clone.sections){delete sec.transitionNote;for(const ns of sec.notes||[])for(const n of ns)delete n.cutoffLock}for(const ns of clone.notes)for(const n of ns)delete n.cutoffLock;return clone;}
