@@ -62,7 +62,7 @@ const kickVariants=[
  {name:'Firm machine kick',body:88,transient:42,fold:24,drive:30,decay:70,sweep:43},
  {name:'Long driven body',body:120,transient:29,fold:36,drive:42,decay:99,sweep:52}
 ];
-function pickVariant(song,i,options,rng){const F=root.Forge||(typeof require==='function'?require('./engine'):null),prev=song.soundRerollPrevious?.[F.inverse[i]]?.variant;let choices=options.filter(v=>v.name!==prev);return choices[Math.floor(rng()*choices.length)];}
+function pickVariant(song,i,options,rng){const F=root.Forge||(typeof require==='function'?require('./engine'):null),prev=song.soundRerollPrevious?.[F.inverse[i]]?.variant;let choices=options.filter(v=>v.name!==prev&&!prev?.startsWith(v.name+' / '));if(!choices.length)choices=options;return choices[Math.floor(rng()*choices.length)];}
 // Dedicated acid voice, based on the documented Wavetone/LP4 panel and
 // SYXGRID's measured preset setup offsets (see GENRE-RESEARCH.md).
 // This is an independently authored recipe, not an imported factory patch.
@@ -85,6 +85,67 @@ function acidVoice(song,i,edit,rng){
  t.acidVoice={wave:v.wave===80?'Saw target':'Square target',filter:'Lowpass 4',playMode:'MONO LEGATO',portamento:'ON / LEGATO ONLY / GLIDE / CONSTANT TIME',glideRaw:v.glide,velocity:'LIN',arp:'OFF',why};
  t.melodicDesign={role:t.name,machine:t.machine,why,filterLock:true,noise:false};
 }
+// 1.0.2 native seeded voices: explicitly set common playable voice setup,
+// then select a role-specific oscillator target rather than inheriting unrelated shapes.
+// Values are coarse native codes, not measured frequencies or times.
+const clubTones={
+// bass wave, chord wave, lead wave, cutoff, resonance, filter envelope, drive, wet, preferred foreground machine
+ Detroit:[80,80,120,70,12,83,9,24,'FM Tone'],
+ 'Hard Techno':[120,80,80,68,19,91,30,12,'Swarmer'],
+ 'Dub Techno':[0,80,0,43,22,88,4,75,'Wavetone'],
+ 'Classic Techno':[80,80,120,72,14,88,12,19,'FM Tone'],
+ 'Hypnotic Techno':[0,80,0,51,15,82,8,31,'FM Tone'],
+ 'Industrial Techno':[120,120,80,59,25,90,32,18,'FM Drum'],
+ 'Minimal Techno':[0,0,0,61,8,77,3,7,'FM Tone'],
+ 'Melodic Techno':[80,80,80,68,13,80,5,43,'Swarmer'],
+ 'Ambient Techno':[0,0,0,54,5,66,0,70,'Swarmer'],
+ 'Bleep Techno':[0,0,0,85,3,66,1,9,'Wavetone'],
+ 'Breakbeat Techno':[80,80,120,67,17,87,12,19,'Wavetone'],
+ 'Deep Techno':[0,80,0,44,12,78,4,48,'FM Tone'],
+ 'Electro-Techno':[120,80,120,76,14,88,10,12,'Wavetone'],
+ Hardgroove:[80,80,120,63,12,82,10,12,'FM Drum'],
+ Schranz:[120,80,80,66,19,85,38,8,'FM Drum'],
+ 'Tribal Techno':[0,80,0,62,9,80,7,17,'FM Drum'],
+ 'Dark Techno':[0,120,120,44,23,87,17,28,'FM Tone'],
+ 'Peak Time Techno':[80,80,80,73,18,91,22,24,'Swarmer'],
+ 'Progressive Techno':[80,80,80,65,13,81,6,40,'Wavetone'],
+ 'Ethereal Techno':[0,80,0,57,7,68,2,66,'Swarmer']
+};
+function chooseClubMachines(song,pool,overrides,rng){const C=root.ForgeComposition||(typeof require==='function'?require('./composition'):null),p=C.clubProfiles[song.genre];if(!p)return;const F=root.Forge||(typeof require==='function'?require('./engine'):null),tone=clubTones[song.genre],hook=p[0];
+ const preferences={2:'Wavetone',7:'Wavetone',8:'Wavetone',9:'Swarmer',10:'FM Tone',11:'Wavetone',13:'FM Tone',14:'Wavetone'};preferences[hook]=tone[8];
+ // For generated mode only, prefer a known machine and compatible native record.
+ // FM Tone/Swarmer retain their source topology/waveform, so do not take an arbitrary drum/noise seed.
+ const rolePattern={2:/BASS|SUB|ACID/i,7:/CHORD|STAB|KEY|ORGAN|PIANO|BRASS|PAD/i,8:/LEAD|LD |SYNTH|BRASS|PLUCK|KEY/i,9:/PAD|ATMOS|STRING|WASH|DRONE/i,10:/ARP|PLUCK|KEY|PIANO|BELL|ORGAN|LEAD/i,11:/DRONE|PAD|ATMOS|STRING/i,13:/PLUCK|KEY|ARP|TEXTURE|SYNTH/i,14:/FX|HISS|NOISE|ATMOS|PAD/i};
+ for(const i of pitched){if(overrides[i])continue;const preferred=preferences[i];if(!preferred)continue;let candidates=pool.filter(x=>x.machine===preferred&&rolePattern[i].test(x.name));if(!candidates.length&&preferred==='Wavetone')candidates=pool.filter(x=>x.machine===preferred);if(!candidates.length)continue;
+ const native=candidates.filter(x=>!x.migration);if(native.length)candidates=native;const prev=song.soundRerollPrevious?.[F.inverse[i]];const different=candidates.filter(x=>x.name!==prev?.seed||x.machine!==prev?.machine);if(different.length)candidates=different;
+ const p=candidates[Math.floor(rng()*candidates.length)],t=song.tracks[i];t.machine=p.machine;t.presetName=p.name;t.presetBytes=p.bytes.slice();t.presetVersion=p.version;delete t.presetMigration;if(p.migration)t.presetMigration={sourceVersion:p.sourceVersion,method:p.migration};t.presetSelection={role:t.name.toLowerCase(),reason:'Genre voice: compatible '+p.machine+' template chosen for '+t.name+'.',rumbleSubstitute:false};song.presetSelection.tracks[i]=t.presetSelection;
+ }
+}
+function clubVoice(song,i,edit,rng){const t=song.tracks[i],m=t.machine,C=root.ForgeComposition||(typeof require==='function'?require('./composition'):null),p=C.clubProfiles[song.genre],tone=clubTones[song.genre];const [bw,cw,lw,cut,res,env,drive,wet]=tone,hook=p[0],bass=i===2,chord=i===7,pad=i===9||i===11,fx=i===14,poly=chord||i===9,short=!pad&&!fx;
+ const variants=[{name:'Focused',cut:0,dec:0,bright:0,wave:0},{name:'Warm',cut:-8,dec:7,bright:-6,wave:-8},{name:'Sharper',cut:9,dec:-5,bright:9,wave:8},{name:'Animated',cut:4,dec:3,bright:4,wave:0}];const v=pickVariant(song,i,variants,rng);t.soundVariant=v.name+' / '+(hook===i?p[10]:t.name.toLowerCase());
+ const bassSub=bass&&bw===0,bleep=song.genre==='Bleep Techno'&&i===10,dub=song.genre==='Dub Techno'&&chord,metal=song.genre==='Industrial Techno',organ=song.genre==='Classic Techno'&&i===10,keys=song.genre==='Detroit'&&chord;
+ let waveform=bass?bw:chord?cw:lw;if(pad&&song.genre==='Ambient Techno')waveform=0;
+ const fcut=bassSub?95:bleep?108:bass?cut-9:dub?cut:pad?cut-4:cut+4;const ampDec=bass?44:dub?30:keys?37:organ?34:pad?86:fx?63:i===10?22:chord?26:36;
+ const release=bass?7:dub?18:pad?49:fx?32:i===10?8:12;
+ const why=`${t.soundVariant}. ${m}: ${m==='Wavetone'?'explicit primary waveform, centered tuning and phase distortion, no inherited sync/ring modulation; '+(bassSub||bleep?'single oscillator':'controlled second oscillator'):m==='FM Tone'?'source algorithm, B-ratio and blend retained except for pure-tone targets; unity carrier and role-specific harmonic modulation with reset envelopes; neutral ratio offsets and macros':m==='Swarmer'?'main and swarm waveform targets, main octave centered, controlled detune and swarm mix':'source operator topology retained, pitch sweep and transient suppressed for tonal playing'}. ${poly?'Polyphonic for actual sequenced chords.':'Monophonic with explicit envelope retrigger.'} LP4, normalized modulation, arp off, no portamento. ${dub?'Short filtered chord, prominent delay, bass cleared by base filter.':bass?'Dry centered low end.':pad?'Slow attack and release, low wet-layer level.':'Short defined articulation.'} Hardware audition required.`;
+ const before=t.presetBytes.slice();edit(i,(s,b)=>{
+ const common={29:64,30:64,31:64,73:0,74:fcut+(bassSub||bleep?0:v.cut),75:bassSub||bleep?2:res,76:bassSub||bleep?64:pad?70:env,77:0,78:pad?45:0,79:pad?72:Math.max(15,ampDec-6+v.dec),80:pad?65:0,81:release,82:0,83:bass?0:dub?24:bleep?28:pad?20:18,84:127,85:1,86:0,87:pad?43:fx?25:0,88:127,89:ampDec+v.dec,90:bass?78:pad?96:fx?64:chord?15:bleep?0:27,91:release,92:pad?18:0,93:bass?0:dub?90:bleep?4:pad?Math.round(wet*.5):Math.round(wet*.75),94:bass?0:dub?48:bleep?3:pad?Math.min(90,wet+15):Math.round(wet*.45),95:64,96:bass?115:hook===i?111:95,97:1,98:1,99:0,100:0,101:0,102:0,103:0,104:bassSub||bleep?0:Math.round(drive*(bass?1:pad?.15:.7)),105:0,106:1};for(const [id,val] of Object.entries(common))s(+id,val);
+ // Same measured byte map as the dedicated acid recipe; no inherited velocity/arp/mod assignments.
+ for(const [off,value] of Object.entries({245:1,246:2,251:0,324:poly?0:2,325:0,326:100,327:0,328:0,329:0,330:0,331:0}))b[+off]=value;b.fill(0,252,324);
+ if(m==='Wavetone'){
+  const dual=!bass&&!bleep&&(pad||chord||song.genre==='Melodic Techno'||song.genre==='Progressive Techno');const w=waveform===0?0:Math.max(0,Math.min(120,waveform+v.wave));
+  const vals={33:64,34:w,35:0,36:50,37:50,38:120,39:64,40:waveform===0?0:waveform,41:0,42:50,43:50,44:dual?(pad?67:39):0,45:0,46:pad?4:0,47:0,51:0,56:64,57:64};for(const [id,val] of Object.entries(vals))s(+id,val);
+  if(fx){s(38,0);s(44,0);s(51,100);s(48,28);s(49,0);s(50,72);s(52,20);s(53,90);}
+ }else if(m==='FM Tone'){
+  const bright=bassSub||bleep?0:keys?36:organ?22:metal?48:pad?19:24;const a=Math.max(0,bright+v.bright),bb=bassSub||bleep?0:Math.max(3,Math.round(a*.48));const vals={34:3,35:bleep||bassSub?3:keys?7:organ?7:metal?10:3,37:63,38:pad?9:0,39:metal?14:keys?4:0,40:bassSub||bleep?0:get(b,40)>>8,41:1,43:pad?30:0,44:pad?70:keys?40:short?22:40,45:pad?45:organ?12:0,46:a,47:pad?34:0,48:pad?78:18,49:pad?40:0,50:bb,51:0,52:1,53:1,54:0,55:1,56:1,58:64,59:64,60:64,61:64,62:64,63:64,64:64,65:64,66:64,67:64,68:64,69:64,70:18,71:18,72:18};for(const [id,val] of Object.entries(vals))s(+id,val);
+ }else if(m==='Swarmer'){
+  const vals={33:64,34:pad?24+v.bright*.5:chord?20+v.bright*.4:12,35:waveform===0?0:80,36:pad?40:80,37:bass?0:pad?92:chord?72:60,38:2,39:pad?18:4,40:0};for(const [id,val] of Object.entries(vals))s(+id,val);
+ }else if(m==='FM Drum'){
+  const vals={34:0,35:0,36:metal?15:2,38:metal?12:0,44:metal?35:15,48:metal?22:8,54:0,55:0,56:pad?108:68,57:118};for(const [id,val] of Object.entries(vals))s(+id,val);
+ }
+ },why);t.nativeDesign.byteChanges=[];for(let off=244;off<355;off++)if(before[off]!==t.presetBytes[off])t.nativeDesign.byteChanges.push({offset:off,before:before[off],after:t.presetBytes[off]});t.melodicDesign={role:t.name,machine:m,why,filterLock:!bass&&!fx,noise:fx&&m==='Wavetone'};
+}
+
 function sculpt(song,i,edit,j,rng){if(song.genre==='Acid Techno'&&i===2)return acidVoice(song,i,edit,rng);const t=song.tracks[i],m=t.machine,[cut,drive,bright,wet]=melodicStyle[song.genre],dub=song.genre==='Dub Techno',hard=/Hard|Industrial/.test(song.genre),mel=song.genre==='Melodic Techno';
  // cutoff, resonance, filter envelope, filter decay, attack, decay, sustain, release, base, amp volume, drive, chorus, delay, reverb
  const roles={2:[cut-7,9,78,30,0,36,82,9,0,111,drive,0,0,0],7:[cut,12,dub?85:77,dub?36:25,1,dub?40:28,dub?23:27,dub?25:15,17,102,drive*.45,0,dub?79:wet+10,dub?48:wet*.65],8:[cut+10,9,75,33,2,40,72,mel?25:15,21,102,drive*.55,0,wet*.65+9,wet*.45],9:[cut-5,5,67,63,45,76,100,45,27,92,drive*.12,12,wet*.35,wet*.8+19],10:[cut+4,11,82,21,0,22,15,11,22,100,drive*.38,0,wet*.65+5,wet*.5],11:[cut-12,5,64,60,34,64,101,36,22,88,drive*.15,0,wet*.3,wet*.6+9],13:[cut+1,13,80,24,0,26,27,11,31,91,drive*.4,0,wet*.5,wet*.4],14:[cut+14,8,73,46,26,55,70,33,36,90,drive*.12,0,wet*.55+12,wet*.8+14]};
@@ -178,8 +239,9 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
      else {s(89,k.decay);s(104,k.drive);}
    },k.name+' kick: vary transient, body decay, pitch-sweep time and saturation for FM Drum, while preserving source tuning, sweep depth and topology. FM Tone fallback varies only common AMP decay and drive. Dry and centered.');
   }
-  for(const i of [3,4,5,6,12,15])if(!overrides[i])edit(i,(s,b)=>{s(92,0);s(93,0);s(94,i===3?(dub?12:8):i===12&&hard?10:3);if(i===4)s(91,Math.min(get(b,91)>>8,10));},'Preserve native percussion source; limit shared effects and long tails.');
-  chooseMelodic(song,pool,overrides,rng);for(const i of pitched)if(!overrides[i])sculpt(song,i,edit,j,rng);
+  for(const i of [3,4,5,6,12,15])if(!overrides[i]&&!([6,12,15].includes(i)&&['Hardgroove','Tribal Techno','Schranz','Industrial Techno'].includes(song.genre)))edit(i,(s,b)=>{s(92,0);s(93,0);s(94,i===3?(dub?12:8):i===12&&hard?10:3);if(i===4)s(91,Math.min(get(b,91)>>8,10));},'Preserve native percussion source; limit shared effects and long tails.');
+  if(song.genre==='Acid Techno'){chooseMelodic(song,pool,overrides,rng);for(const i of pitched)if(!overrides[i])sculpt(song,i,edit,j,rng);}else{chooseClubMachines(song,pool,overrides,rng);for(const i of pitched)if(!overrides[i])clubVoice(song,i,edit,rng);}
+  if(['Hardgroove','Tribal Techno','Schranz','Industrial Techno'].includes(song.genre)){const harsh=song.genre==='Schranz'||song.genre==='Industrial Techno';for(const i of [6,12,15])if(!overrides[i]){const before=t[i].presetBytes.slice();const what=song.genre==='Tribal Techno'?'Tom-like body and soft transient':harsh?'Compact driven metallic percussion':'Short syncopated percussion with clear transient';edit(i,(s,b)=>{s(92,0);s(93,0);s(94,harsh?5:12);s(104,harsh?22:6);s(91,8);s(29,64);s(30,64);s(31,64);if(t[i].machine==='FM Drum'){s(34,harsh?8:13);s(35,harsh?9:14);s(36,harsh?24:5);s(54,harsh?24:7);s(55,harsh?42:27);s(56,i===6?43:25);s(57,92);s(89,i===6?33:22);}b[324]=2;b[331]=0;b[251]=0;},what+'; retain native source topology and pitch.');t[i].nativeDesign.byteChanges=[];for(let off=244;off<355;off++)if(before[off]!==t[i].presetBytes[off])t[i].nativeDesign.byteChanges.push({offset:off,before:before[off],after:t[i].presetBytes[off]});}}
   if(!overrides[1]){
    const rp=rumbleProfiles[song.genre];
    // Prefer the actual kick only if its native filter and tuning are suitable.
@@ -225,6 +287,7 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
  song.kitFX.masterDrive=0;song.kitFX.patternVolume=82;if(dub){song.kitFX.feedback=54;song.kitFX.delayVolume=100;}else if(minimal){song.kitFX.feedback=20;song.kitFX.delayVolume=100;}
  linkedArrangement(song,overrides,designed);(root.ForgeComposition||(typeof require==='function'?require('./composition'):null)).special(song,{designed,overrides});if(['Breakbeat Techno','Electro-Techno'].includes(song.genre)){delete song.rumbleDesign;}if(song.genre==='Acid Techno'){if(song.rumbleDesign)song.rumbleDesign.why+=' Acid uses this tail only in the outro, not underneath the main acid cell.';levels[2]=100;levels[7]=35;levels[8]=34;levels[10]=30;song.productionStudy.goal+=' Acid T08 is the foreground in Intro through Peak; generated Wavetone uses programmed mono-legato and legato-only portamento; verify glide and filter behavior on hardware. ';}if(designed){const melodicLevels={7:dub?67:58,8:52,9:38,10:56,11:32,13:34,14:36};for(const [i,level] of Object.entries(melodicLevels))levels[i]=song.genre==='Acid Techno'?Math.min(level,38):level;}
  const expanded=["Acid Techno", "Ambient Techno", "Bleep Techno", "Breakbeat Techno", "Deep Techno", "Electro-Techno", "Hardgroove", "Schranz", "Tribal Techno", "Dark Techno", "Peak Time Techno", "Progressive Techno", "Ethereal Techno"].includes(song.genre);if(expanded){const C=root.ForgeComposition||(typeof require==='function'?require('./composition'):null),target=C.profiles[song.genre].levels;for(let i=0;i<16;i++){if(i===1&&song.rumbleDesign)continue;levels[i]=target[i];}}
+ if(song.genre!=='Acid Techno'){const C=root.ForgeComposition||(typeof require==='function'?require('./composition'):null);C.genreArrangement(song,{designed,overrides});if(!designed)C.adaptPresets(song);}
  for(let i=0;i<16;i++){let sec=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);t[i].notes=sec?JSON.parse(JSON.stringify(sec.notes[i])):[];}
  return song;
 }

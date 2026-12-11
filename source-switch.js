@@ -2,7 +2,9 @@
 // Rebuild sound settings from a clean, deterministic baseline, then restore the
 // current composition. Do not run a generator over the user's edited notes.
 (function(root){
-function swap(current,assign,{soundSeed}={}){
+function swap(current,assign,{soundSeed,keep=[]}={}){
+ const kept=new Set(keep);
+ for(const i of kept)if(!Number.isInteger(i)||i<0||i>=16||!current.tracks[i]?.presetBytes)throw Error('Keep Sound requires an assigned native patch on each selected track');
  const F=root.Forge||(typeof require==='function'?require('./engine'):null);
  const next=F.generate({genre:current.genre,bpm:current.bpm,bars:current.bars,complexity:current.complexity,swing:current.swing,seed:current.seed});
  if(soundSeed!==undefined){if(!Number.isInteger(soundSeed)||soundSeed<0||soundSeed>0xffffffff)throw Error('Invalid sound seed');next.soundSeed=soundSeed;}
@@ -19,22 +21,35 @@ function swap(current,assign,{soundSeed}={}){
  next.tracks.forEach((t,i)=>{t.notes=withLocks(current.tracks[i].notes,t.notes);});
  if(current.sidechain)next.sidechain=structuredClone(current.sidechain);
  if(current.composition)next.composition=structuredClone(current.composition);
+ if(current.genreCore)next.genreCore=structuredClone(current.genreCore);else delete next.genreCore;
  next.root=current.root;
  if(next.transitionDesign)next.transitionDesign={...next.transitionDesign,why:'Existing sequence and arrangement retained exactly; new sound-specific filter locks are applied only on matching steps. Audition transitions with the new palette.'};
  if(next.productionStudy)next.productionStudy.goal+=' Sound source swapped on the existing composition; no note, timing, velocity or arrangement changes. New source may need register, articulation or rumble timing adjustments by ear.';
  if(next.rumbleDesign)next.rumbleDesign.why+=' Existing trigs were retained during the source swap; check their timing against the kick.';
+ // Keep exact current native sounds and their sound-specific automation. Shared FX follow the selected source.
+ const oldLevels=current.soundSource==='captured'?current.capturedMix?.levels:current.mixLevels;
+ const newLevels=next.soundSource==='captured'?next.capturedMix?.levels:next.mixLevels;
+ for(const i of kept){
+   const old=current.tracks[i],fresh=next.tracks[i];
+   if(!fresh.presetBytes||fresh.presetVersion!==old.presetVersion)throw Error('Kept sound T'+String(i+1).padStart(2,'0')+' is incompatible with the selected source/firmware. Unlock it first.');
+   next.tracks[i]=structuredClone(old);next.tracks[i].keptSound=true;
+   if(Number.isInteger(oldLevels?.[i])&&newLevels)newLevels[i]=oldLevels[i];
+   for(let k=0;k<next.sections.length;k++)if(next.sections[k].notes&&current.sections[k].notes)next.sections[k].notes[i]=structuredClone(current.sections[k].notes[i]);
+ }
+ if(kept.size)next.keptSoundTracks=[...kept].sort((a,b)=>a-b);
  next.soundSourceSwap=true;
  return next;
 }
 // Reroll the palette independently of the composition. Try a few seeds if a
 // limited compatible library happens to select the exact same sound records.
-function reroll(current,assign,nextSeed){
+function reroll(current,assign,nextSeed,{keep=[]}={}){
  const palette=s=>JSON.stringify(s.tracks.map(t=>t.presetBytes?t.presetBytes.slice(28,355):t.recipe||null));
+ if(new Set(keep).size===16)return {song:current,changed:false};
  const before=palette(current);let next,seed=(nextSeed()>>>0);const previous=current.soundSeed??current.seed;
  if(seed===previous)seed=(seed+1)>>>0;
  for(let i=0;i<6;i++){
    if(seed===previous)seed=(seed+1)>>>0;
-   next=swap(current,assign,{soundSeed:seed});
+   next=swap(current,assign,{soundSeed:seed,keep});
    if(palette(next)!==before)return {song:next,changed:true};
    seed=(seed+0x9e3779b9)>>>0;
  }

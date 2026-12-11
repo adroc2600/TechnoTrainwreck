@@ -1,4 +1,4 @@
-# Techno Trainwreck 1.0.1 — Dedicated acid voice
+# Techno Trainwreck 1.0.3 — Keep individual sounds
 
 21 playable style profiles: the original eight plus Acid Techno, Ambient Techno, Bleep Techno, Breakbeat Techno, Deep Techno, Electro-Techno, Hardgroove, Schranz, Tribal Techno, Dark Techno, Peak Time Techno, Progressive Techno, Ethereal Techno. These profiles share reliable native synthesis mappings but differ in composition, groove, tone targets and educational context. Dark, Peak Time, Progressive and Ethereal are stylistic labels rather than strictly bounded genres; Berlin is a scene. Acid includes a dedicated foreground sequence and native-seeded resonance/envelope/filter-lock treatment; set mono legato and portamento manually for glides. No hardware audition or TB-303 circuit emulation is claimed. See `GENRE-RESEARCH.md`.
 
@@ -8,9 +8,21 @@
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.0.1 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.0.3 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
+
+## 1.0.3 — Keep individual sounds
+
+In Sound generation & automatic machines, check **Keep sounds on these tracks** for any patch you want to retain. Keep all / Change all select or clear the 16 locks. Switching native sound sources or pressing the reroll/reload button preserves the selected native patch bytes, machine, per-track level and existing sound-specific cutoff locks. Unchecked tracks may change; manual role overrides still apply. Shared effects follow the newly selected source, so even a retained patch may sound different in the mix. Locks apply to the current composition only and reset on Generate new song or Load song. All-kept rerolls do nothing; native firmware mismatches are rejected. The legacy developer procedural mode does not support native patch locks. Upload behavior and verification are unchanged.
+
+## 1.0.2 — Genre-first design
+
+- All 20 non-acid styles now use dedicated rhythmic cells, foreground voices, chord/interval vocabulary and low-end strategy. The dedicated Acid Techno recipe remains separate.
+- Native-seeded patches explicitly configure mapped oscillator, filter, envelope, modulation and voice controls by role; preserve compatible source topology where needed. Existing and captured modes retain their source sound records.
+- Detroit, Dub and other pitched-bass styles no longer force rumble into Groove. Heavy styles prioritize rumble. Sparse styles deliberately leave tracks unused. Each arrangement develops a shared phrase through six sections.
+- HTML guides document the actual foreground notes, groove, active instruments and low-end strategy. Generate a new song to use the revised arrangements; rerolling sounds alone preserves existing notes.
+- Native values and hardware behavior remain unverified by audio audition. Software tests are not a guarantee of genre authenticity. The legacy procedural developer path is not the focus of this release.
 
 ## 1.0.1 — Acid Techno correction
 
@@ -164,7 +176,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.0.1>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.0.3>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
