@@ -62,7 +62,7 @@ function special(song,{designed=false,overrides={}}={}){
  {mask:[0,1,3,6,7,9,10,12,14],cell:[0,12,0,0,7,0,3,0,12],acc:[0,4,6],slides:[0,3,5]},
  {mask:[1,2,4,5,7,8,11,12,13,15],cell:[0,7,0,12,0,0,0,3,0,12],acc:[1,4,8],slides:[0,2,6]},
  {mask:[0,3,4,6,9,10,11,13,15],cell:[0,0,12,0,3,0,7,0,0],acc:[0,4,7],slides:[1,4,5]}];
- const phrase=pick(patterns),mask=phrase.mask,cell=phrase.cell.slice(),accents=mask.map((_,j)=>phrase.acc.includes(j));if(rand()<.5)for(let j=0;j<cell.length;j++)if(cell[j]===3)cell[j]=1;
+ const phrase=pick(patterns),mask=phrase.mask,cell=phrase.cell.slice(),accents=mask.map((_,j)=>phrase.acc.includes(j));if(rand()<.5)for(let j=0;j<cell.length;j++)if(cell[j]===3)cell[j]=(song.harmonyScale?.notes||F.genres[song.genre].scale)[1];
  let notes=[];for(let b=0;b<song.bars;b++)for(let j=0;j<mask.length;j++){
   const step=b*16+mask[j],slide=phrase.slides.includes(j)&&mask[j+1]===mask[j]+1&&cell[j]!==cell[j+1];
   const len=Math.min(slide?1.375:.5,song.steps-step-.15);notes.push({step,pitches:[pitch+cell[j]],vel:accents[j]?119:76,len,micro:0});
@@ -83,7 +83,7 @@ function special(song,{designed=false,overrides={}}={}){
  else if(['Hardgroove','Tribal Techno','Schranz'].includes(song.genre)){const perc=template(6),extra=template(15);for(let k=0;k<6;k++){const sec=song.sections[k];if([1,3,4].includes(k)){sec.notes[6]=clone(perc);sec.notes[15]=clone(extra);for(const i of [6,15])sec.notes[i].forEach((n,j)=>n.vel=j%3===0?105:72);}sec.tracks=sec.notes.flatMap((n,i)=>n.length?[i]:[]);}}
  for(let i=0;i<16;i++){const s=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);song.tracks[i].notes=s?clone(s.notes[i]):[];}return song;
 }
-function apply(song){const p=P[song.genre],g=F.genres[song.genre],dub=song.genre==='Dub Techno',mel=song.genre==='Melodic Techno',det=song.genre==='Detroit',hyp=song.genre==='Hypnotic Techno',industrial=song.genre==='Industrial Techno',hard=song.genre==='Hard Techno'||industrial,min=song.genre==='Minimal Techno';let x=(song.seed^0xc341be09)>>>0;const r=()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296),pick=a=>a[Math.floor(r()*a.length)],j=(v,d=2)=>Math.round(v+(r()*2-1)*d);const rootPC=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),degree=(d,oct)=>12*oct+rootPC+g.scale[((d%7)+7)%7]+12*Math.floor(d/7),reg=(n,lo,hi)=>{while(n<lo)n+=12;while(n>hi)n-=12;return n},bass=d=>reg(degree(d,3),36,47),lead=d=>reg(degree(d,5),60,78),mid=d=>reg(degree(d,4),48,65);
+function apply(song){const p=P[song.genre],g=F.genres[song.genre],dub=song.genre==='Dub Techno',mel=song.genre==='Melodic Techno',det=song.genre==='Detroit',hyp=song.genre==='Hypnotic Techno',industrial=song.genre==='Industrial Techno',hard=song.genre==='Hard Techno'||industrial,min=song.genre==='Minimal Techno';let x=(song.seed^0xc341be09)>>>0;const r=()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296),pick=a=>a[Math.floor(r()*a.length)],j=(v,d=2)=>Math.round(v+(r()*2-1)*d);const rootPC=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),degree=(d,oct)=>12*oct+rootPC+(song.harmonyScale?.notes||g.scale)[((d%7)+7)%7]+12*Math.floor(d/7),reg=(n,lo,hi)=>{while(n<lo)n+=12;while(n>hi)n-=12;return n},bass=d=>reg(degree(d,3),36,47),lead=d=>reg(degree(d,5),60,78),mid=d=>reg(degree(d,4),48,65);
 const v=variation(song,p,r,pick),rhythm=v.bass,stabs=v.stab,motif=v.motif,shift=v.shift,progress=v.progress;const kickPitch=song.tracks[0].notes[0]?.pitches[0]??36;
 let arrangements=clone(A[song.genre]); // each role occurs somewhere, and only one low-end anchor in a section
 for(let k=0;k<6;k++){const sec=song.sections[k];sec.tracks=arrangements[k];sec.notes=Array.from({length:16},()=>[]);const on=new Set(sec.tracks);const loops=v.loops.slice();if(dub||hyp||min){loops[1]=Math.max(8,loops[1]);loops[4]=Math.max(8,loops[4]);}if(hard)loops[2]=2;sec.loops=loops[k];
@@ -144,7 +144,7 @@ const clubProfiles={
 function genreArrangement(song,{designed=false,overrides={},captured=false}={}){
  const p=clubProfiles[song.genre];if(!p)return song;const [hook,low,bassMask,hookMask,baseCell,gate,baseIntervals,basePerc,baseExtra,clap,timbre,why]=p;
  let state=(song.seed^0x5d2a1c07)>>>0;const r=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296),pick=a=>a[Math.floor(r()*a.length)];
- const pc=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),scale=F.genres[song.genre].scale;
+ const pc=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),scale=song.harmonyScale?.notes||F.genres[song.genre].scale;
  const reg=(pitch,a,b)=>{while(pitch<a)pitch+=12;while(pitch>b)pitch-=12;return pitch};const rootBass=reg(36+pc,36,47),mid=reg(48+pc,48,59),upper=reg(60+pc,60,71);
  const progression=['Melodic Techno','Progressive Techno'].includes(song.genre)?pick([[0,0,5,3],[0,5,3,4],[0,3,5,4]]):[0,0,0,0];
  const phase=pick([0,0,1,-1]),rotate=(a,n)=>a.map(x=>(x+n+16)%16).sort((a,b)=>a-b),unique=a=>[...new Set(a)].sort((a,b)=>a-b);

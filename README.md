@@ -1,4 +1,4 @@
-# Techno Trainwreck 1.0.3 — Keep individual sounds
+# Techno Trainwreck 1.0.4 — Harmony & native performance
 
 21 playable style profiles: the original eight plus Acid Techno, Ambient Techno, Bleep Techno, Breakbeat Techno, Deep Techno, Electro-Techno, Hardgroove, Schranz, Tribal Techno, Dark Techno, Peak Time Techno, Progressive Techno, Ethereal Techno. These profiles share reliable native synthesis mappings but differ in composition, groove, tone targets and educational context. Dark, Peak Time, Progressive and Ethereal are stylistic labels rather than strictly bounded genres; Berlin is a scene. Acid includes a dedicated foreground sequence and native-seeded resonance/envelope/filter-lock treatment; set mono legato and portamento manually for glides. No hardware audition or TB-303 circuit emulation is claimed. See `GENRE-RESEARCH.md`.
 
@@ -8,9 +8,17 @@
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.0.3 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.0.4 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
+
+## 1.0.4 — Harmony & native performance
+
+- New compositions choose a seeded, genre-compatible scale (natural minor, Dorian, Phrygian, Locrian, harmonic minor or Mixolydian). All pitched tracks share the selected scale; the dedicated acid bass retains its root, fifth, octave and slide logic. The app displays the key and scale. Keyboard setup and Chord Memory slots are not rewritten; set the matching scale manually for live playing.
+- Chord events vary between diatonic triads, sevenths, suspended, fifth/open and add9 voicings, with inversions where appropriate. The HTML guide identifies the actual notes, chord families, reasons, and relevant scale degrees, and includes practical ARP/unison exercises.
+- In generated mode, selected active lead/arp tracks receive native ARP settings with held chord trigs, a randomized UP/DOWN/CYCL direction and 1/8 or 1/16 rate. Other tracks retain their normal rhythms. Single-note lead/pluck/drone tracks may receive two-voice unison with modest spread; at most one newly selected track per song to limit voice stealing. Bass, rumble, drums and the acid voice do not receive generated unison. ARP and unison are not forced into every genre or seed.
+- Existing presets are not rewritten. Normal preset-mode uploads use dynamic allocation and unison off unless retained via a sound lock. Newly captured kits retain mapped allocation/unison/spread; older captures can inherit destination voice settings. Sound rerolls preserve the written key, chords, trigs and arrangement, with kept ARP/unison settings preserved. On an arp-input track, switching to a preset without ARP may make the same input sound as a held chord. Browser MIDI preview/export represents input trigs rather than the hardware ARP output.
+- Generate a new song to hear the new composition-level variations. Native ARP and voice setup use the community-measured maps in GENRE-RESEARCH.md; audio and physical device behavior remain unverified. No changes to transport, readback or upload safeguards.
 
 ## 1.0.3 — Keep individual sounds
 
@@ -176,7 +184,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.0.3>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.0.4>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 

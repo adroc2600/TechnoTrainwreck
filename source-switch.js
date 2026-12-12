@@ -9,7 +9,8 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
  const next=F.generate({genre:current.genre,bpm:current.bpm,bars:current.bars,complexity:current.complexity,swing:current.swing,seed:current.seed});
  if(soundSeed!==undefined){if(!Number.isInteger(soundSeed)||soundSeed<0||soundSeed>0xffffffff)throw Error('Invalid sound seed');next.soundSeed=soundSeed;}
  next.soundRerollPrevious=current.tracks.map(t=>({seed:t.nativeDesign?.seed||t.presetName,machine:t.machine,variant:t.soundVariant}));
- assign(next); delete next.soundRerollPrevious; // Throws before touching the current song if a source is unavailable.
+ next.soundSourceSwapDraft=true; if(current.harmonyScale)next.harmonyScale=structuredClone(current.harmonyScale);else delete next.harmonyScale;
+ assign(next); delete next.soundSourceSwapDraft; delete next.soundRerollPrevious; // Throws before touching the current song if a source is unavailable.
  const clean=notes=>structuredClone(notes||[]).map(n=>{delete n.cutoffLock;return n;});
  const withLocks=(notes,reference)=>{const locks=new Map((reference||[]).filter(n=>Number.isInteger(n.cutoffLock)).map(n=>[n.step,n.cutoffLock]));return clean(notes).map(n=>{if(locks.has(n.step))n.cutoffLock=locks.get(n.step);return n;});};
  const generatedSections=next.sections;
@@ -23,6 +24,8 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
  if(current.composition)next.composition=structuredClone(current.composition);
  if(current.genreCore)next.genreCore=structuredClone(current.genreCore);else delete next.genreCore;
  next.root=current.root;
+ if(current.harmonyChords)next.harmonyChords=structuredClone(current.harmonyChords);else delete next.harmonyChords;
+ if(Number.isInteger(current.arpInputTrack))next.arpInputTrack=current.arpInputTrack;else delete next.arpInputTrack;
  if(next.transitionDesign)next.transitionDesign={...next.transitionDesign,why:'Existing sequence and arrangement retained exactly; new sound-specific filter locks are applied only on matching steps. Audition transitions with the new palette.'};
  if(next.productionStudy)next.productionStudy.goal+=' Sound source swapped on the existing composition; no note, timing, velocity or arrangement changes. New source may need register, articulation or rumble timing adjustments by ear.';
  if(next.rumbleDesign)next.rumbleDesign.why+=' Existing trigs were retained during the source swap; check their timing against the kick.';
@@ -37,13 +40,15 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
    for(let k=0;k<next.sections.length;k++)if(next.sections[k].notes&&current.sections[k].notes)next.sections[k].notes[i]=structuredClone(current.sections[k].notes[i]);
  }
  if(kept.size)next.keptSoundTracks=[...kept].sort((a,b)=>a-b);
+ const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);
+ H.performance(next,{designed:next.designMethod==='native-seeded',overrides:Object.fromEntries(next.tracks.flatMap((t,i)=>t.presetSelection?.reason==='Manual role override'?[[i,true]]:[])),keep:[...kept]});
  next.soundSourceSwap=true;
  return next;
 }
 // Reroll the palette independently of the composition. Try a few seeds if a
 // limited compatible library happens to select the exact same sound records.
 function reroll(current,assign,nextSeed,{keep=[]}={}){
- const palette=s=>JSON.stringify(s.tracks.map(t=>t.presetBytes?t.presetBytes.slice(28,355):t.recipe||null));
+ const palette=s=>JSON.stringify(s.tracks.map(t=>[t.presetBytes?t.presetBytes.slice(28,355):t.recipe||null,voiceData(t)]));
  if(new Set(keep).size===16)return {song:current,changed:false};
  const before=palette(current);let next,seed=(nextSeed()>>>0);const previous=current.soundSeed??current.seed;
  if(seed===previous)seed=(seed+1)>>>0;
@@ -55,7 +60,8 @@ function reroll(current,assign,nextSeed,{keep=[]}={}){
  }
  return {song:next,changed:false};
 }
-function trackData(t){return JSON.stringify(t?.presetBytes||t?.recipe||null)}
+function trackData(t){return JSON.stringify([t?.presetBytes||t?.recipe||null,voiceData(t)])}
+function voiceData(t){const u=t?.voiceUnison;return u?[u.enabled,u.amount,u.spread,u.allocation||0]:null}
 function differences(before,after){return after.tracks.map((t,i)=>trackData(t)!==trackData(before?.tracks?.[i])?i:null).filter(i=>i!==null)}
 function patchId(t){let h=2166136261;for(const c of trackData(t))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16).padStart(8,'0')}
 root.ForgeSourceSwitch={swap,reroll,differences,patchId};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;

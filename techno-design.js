@@ -187,7 +187,7 @@ function linkedArrangement(song,overrides,designed){const old=song.sections.map(
  if(!song.rumbleDesign&&!overrides[1]&&low===2)layouts[5]=layouts[5].filter(i=>i!==2).concat(1); // reserve a low-end substitute audition scene
  const templates=Array.from({length:16},(_,i)=>{const candidates=old.map(a=>a[i]).filter(a=>a.length).sort((a,b)=>b.length-a.length);return candidates[0]||[];});
  // Role patterns can originate in different sections but their notes are now reused.
- const scale=(root.Forge||(typeof require==='function'?require('./engine'):null)).genres[song.genre].scale,rootPC=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),degree=(d,oct)=>oct*12+rootPC+scale[((d%7)+7)%7]+12*Math.floor(d/7);
+ const scale=song.harmonyScale?.notes||(root.Forge||(typeof require==='function'?require('./engine'):null)).genres[song.genre].scale,rootPC=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),degree=(d,oct)=>oct*12+rootPC+scale[((d%7)+7)%7]+12*Math.floor(d/7);
  // After new Wavetone tuning, discard the prior octave-down compensation. Build a
  // playable root/fifth bass register. The note/chord pitches remain in the song scale.
  if(designed&&!overrides[2]&&t[2].melodicDesign){templates[2]=templates[2].map(n=>{let p=n.pitches[0];while(p>47)p-=12;while(p<36)p+=12;return {...n,pitches:[p]};});}

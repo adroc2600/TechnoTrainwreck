@@ -57,7 +57,7 @@ function refine(song){const p=styles[song.genre],g=Study.profiles[song.genre],r=
   t.machine=machines[m];t.recipe={engine:m,params:v};t.soundDesign=labels[i];t.presetName=('TTW '+String(i+1).padStart(2,'0')+' '+roles[i]).toUpperCase().slice(0,16).trimEnd();for(const [cc,id] of [[16,74],[17,75],[81,104],[30,93],[31,94]])t.cc[cc]=v[id];t.mod=Math.round(a[14]*complex);
  }
  // Composed motifs: choose a rhythm family once, then develop it per section.
- const root=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),scale=Fscale(song.genre),pc=(d,base)=>base+root+scale[(d%7+7)%7]+12*Math.floor(d/7),bassRoot=30+(root+6)%12;
+ const root=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),scale=song.harmonyScale?.notes||Fscale(song.genre),pc=(d,base)=>base+root+scale[(d%7+7)%7]+12*Math.floor(d/7),bassRoot=30+(root+6)%12;
  const mk=(step,pitches,vel,len,micro=0)=>({step,pitches:Array.isArray(pitches)?pitches:[pitches],vel,len:Math.min(len,song.steps-step-.15),micro});
  const motif=pick([[0,0,2,4],[0,2,0,4],[0,4,2,0],[0,0,4,2],[0,2,4,2],[0,4,0,2]]),rhythms={bass:pick(g.bass),stab:pick(g.stab),lead:pick(g.lead),arp:pick(g.arp)};
  const progress=mel?pick([[0,0,5,3],[0,3,5,4],[0,5,3,4]]):det?pick([[0,0,0,3],[0,0,3,0],[0,0,0,0]]):[0,0,0,0];
