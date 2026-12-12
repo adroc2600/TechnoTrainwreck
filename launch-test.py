@@ -64,6 +64,7 @@ with sync_playwright() as pw:
             literal = '/* Local test fixture */ window.ForgePersonalLibrary=' + json.dumps([list(raw)]) + ';'
             page.locator('#libraryFiles').set_input_files({'name':'personal-library.js','mimeType':'application/javascript','buffer':literal.encode()})
             page.wait_for_function("document.querySelector('#operationStatus').textContent.includes('Imported 1 valid records') && !document.querySelector('#saveLibrary').disabled")
+            page.locator('#libraryDetails').evaluate('(el) => el.open = true')
             with page.expect_download() as exported:
                 page.locator('#saveLibrary').click()
             assert json.loads(Path(exported.value.path()).read_text())['presets'] == [list(raw)]
