@@ -67,7 +67,9 @@ function performance(song,{designed=false,overrides={},keep=[]}={}){
 // Native kit format v3/4: dynamic voice allocation and mapped unison settings.
 // Write only fields we own; no voice reservation or layering changes on captured legacy kits.
 function writeKit(payload,song){const v=new DataView(payload.buffer,payload.byteOffset,payload.byteLength);if(![3,4].includes(v.getUint32(89092)))return;
- for(let i=0;i<16;i++){const t=song.tracks[i],u=t.voiceUnison;if(!u)continue;const o=89088+10265+i*5;if(!Number.isInteger(u.amount)||u.amount<1||u.amount>8||!Number.isInteger(u.spread)||u.spread<0||u.spread>127)throw Error('Invalid unison configuration');payload[o]=Number.isInteger(u.allocation)&&u.allocation>=0&&u.allocation<=16?u.allocation:0;payload[o+1]=(u.enabled?0:128)|(u.amount-1);payload[o+2]=u.spread;}
+ for(let i=0;i<16;i++){const t=song.tracks[i],u=t.voiceUnison;if(!u)continue;const o=89088+10265+i*5;if(!Number.isInteger(u.amount)||u.amount<1||u.amount>8||!Number.isInteger(u.spread)||u.spread<0||u.spread>127)throw Error('Invalid unison configuration');payload[o]=Number.isInteger(u.allocation)&&u.allocation>=0&&u.allocation<=16?u.allocation:0;// The DN2 retains a minimum stored unison amount of two even when disabled.
+ // OS 1.12 build 0062 normalizes 0x80 to 0x81; match the valid wire value up front.
+ payload[o+1]=(u.enabled?0:128)|(Math.max(2,u.amount)-1);payload[o+2]=u.spread;}
 }
 root.ForgeHarmony={choose,scaleFor,compose,performance,writeKit,isIn,shapes};
 })(typeof window!=='undefined'?window:globalThis);
