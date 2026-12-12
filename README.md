@@ -1,10 +1,14 @@
+## 1.0.8 — T13 arpeggio consistency
+
+New compositions use T13 for optional arpeggios, with either held diatonic chords feeding the native arpeggiator or explicit chord-tone sequences. Genres that do not need arpeggios may leave T13 empty. Automatically programmed native ARP is restricted to T13; auto-selected existing presets prefer ARP-off outside T13 if available. Existing/captured records and kept or manually selected sounds are not forcibly rewritten. Rerolls preserve the composition, so replacing a native-ARP patch with an ARP-off sound can produce held chords until a new composition is generated. The guide now displays per-pattern T13 activity, actual preset ARP mode, unison, and written pitches/trig order, and explicitly distinguishes single-pitch pulses from arpeggios. It describes encoded intent, not independently observed hardware panel values. No new native mappings or upload verification changes. Generate a new song for the new arrangement behavior.
+
 ## 1.0.7 — Sound-change controls and variation
 
 During a user-requested reroll or automatic-source switch, saved role overrides on unchecked tracks are released for the current genre and firmware. Keep Sound is the authoritative lock. Selecting a specific preset applies it and checks Keep Sound; unchecking it releases its override. Change all releases all current-genre overrides. Reset all overrides to Auto clears saved choices without changing Keep Sound checkboxes. Captured kit mode remains a read of the selected saved sounds, not random selection.
 
 Library selection now searches a wider set of role-appropriate candidates, prefers different synthesis data and favors FM Drum kick seeds in generated mode. Generated melodic voices use more distinct filter, envelope, modulation and drive settings. A bounded reroll search favors changing more actual parameter records. The status distinguishes changed records from changed sound-control data and identifies unchanged tracks. Limited libraries and deliberately constrained voices can still limit differences. Parameter differences are not an audio measurement. Native layout and upload verification are unchanged.
 
-# Techno Trainwreck 1.0.7 — Unison read-back hotfix
+# Techno Trainwreck 1.0.6 — Unison read-back hotfix
 
 21 playable style profiles: the original eight plus Acid Techno, Ambient Techno, Bleep Techno, Breakbeat Techno, Deep Techno, Electro-Techno, Hardgroove, Schranz, Tribal Techno, Dark Techno, Peak Time Techno, Progressive Techno, Ethereal Techno. These profiles share reliable native synthesis mappings but differ in composition, groove, tone targets and educational context. Dark, Peak Time, Progressive and Ethereal are stylistic labels rather than strictly bounded genres; Berlin is a scene. Acid includes a dedicated foreground sequence and native-seeded resonance/envelope/filter-lock treatment; set mono legato and portamento manually for glides. No hardware audition or TB-303 circuit emulation is claimed. See `GENRE-RESEARCH.md`.
 
@@ -14,11 +18,11 @@ Library selection now searches a wider set of role-appropriate candidates, prefe
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.0.7 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.0.8 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
-## 1.0.7 — Unison read-back hotfix
+## 1.0.8 — Unison read-back hotfix
 
 A real OS 1.12 build 0062 A01 failure report showed exactly 16 mismatches against the intended payload: the device changed the disabled-unison amount byte from 0x80 to 0x81 on every track. Unison remains off, but its stored amount must be at least two. The writer now encodes that minimum before sending; the strict full-payload comparison and recovery lock are unchanged. Enabled two-voice unison retains its prior encoding (0x01). The enabled case still requires hardware validation. The diagnostic download button is visible in the production upload section.
 
@@ -34,7 +38,7 @@ The harmony implementation is now bundled into `engine.js`, eliminating a separa
 
 - New compositions choose a seeded, genre-compatible scale (natural minor, Dorian, Phrygian, Locrian, harmonic minor or Mixolydian). All pitched tracks share the selected scale; the dedicated acid bass retains its root, fifth, octave and slide logic. The app displays the key and scale. Keyboard setup and Chord Memory slots are not rewritten; set the matching scale manually for live playing.
 - Chord events vary between diatonic triads, sevenths, suspended, fifth/open and add9 voicings, with inversions where appropriate. The HTML guide identifies the actual notes, chord families, reasons, and relevant scale degrees, and includes practical ARP/unison exercises.
-- In generated mode, selected active lead/arp tracks receive native ARP settings with held chord trigs, a randomized UP/DOWN/CYCL direction and 1/8 or 1/16 rate. Other tracks retain their normal rhythms. Single-note lead/pluck/drone tracks may receive two-voice unison with modest spread; at most one newly selected track per song to limit voice stealing. Bass, rumble, drums and the acid voice do not receive generated unison. ARP and unison are not forced into every genre or seed.
+- In generated mode, selected active T13 Arpeggio tracks receive native ARP settings with held chord trigs, a randomized UP/DOWN/CYCL direction and 1/8 or 1/16 rate. Other tracks retain their normal rhythms. Single-note lead/pluck/drone tracks may receive two-voice unison with modest spread; at most one newly selected track per song to limit voice stealing. Bass, rumble, drums and the acid voice do not receive generated unison. ARP and unison are not forced into every genre or seed.
 - Existing presets are not rewritten. Normal preset-mode uploads use dynamic allocation and unison off unless retained via a sound lock. Newly captured kits retain mapped allocation/unison/spread; older captures can inherit destination voice settings. Sound rerolls preserve the written key, chords, trigs and arrangement, with kept ARP/unison settings preserved. On an arp-input track, switching to a preset without ARP may make the same input sound as a held chord. Browser MIDI preview/export represents input trigs rather than the hardware ARP output.
 - Generate a new song to hear the new composition-level variations. Native ARP and voice setup use the community-measured maps in GENRE-RESEARCH.md; audio and physical device behavior remain unverified. No changes to transport, readback or upload safeguards.
 
@@ -202,7 +206,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.0.7>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.0.8>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 

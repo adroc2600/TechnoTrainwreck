@@ -26,7 +26,7 @@ function refreshNotes(song){for(let i=0;i<16;i++){const s=song.sections[1]?.note
 function compose(song,{designed=false,overrides={}}={}){
  const r=random((song.seed^0x34a9d2e7)>>>0),chords={},tonal=[7,9,10,11,12,13];
  if(!song.sections.every(s=>s.notes))return song;
- delete song.arpInputTrack;
+ delete song.arpInputTrack;delete song.arpPlan;
  for(const i of tonal){const track=song.tracks[i];const notes=song.sections.flatMap(s=>s.notes[i]);if(!notes.length)continue;
   if(song.genre==='Acid Techno'&&i===7)continue; // dedicated accent/slide phrase stays intact
   // Quantize written pitches, not percussion or intentional pitch/spectral modulation.
@@ -36,10 +36,28 @@ function compose(song,{designed=false,overrides={}}={}){
   for(const n of notes){const p=nearest(n.pitches[0],song);if(shape&&n.pitches.length>1){let ps=shapes[shape].steps.map(d=>degreeAt(p,d,song));if(inversion)ps.push(ps.shift()+12);ps=ps.map(x=>{while(x>115)x-=12;return x;});n.pitches=[...new Set(ps)].sort((a,b)=>a-b);}else n.pitches=[...new Set(n.pitches.map(x=>nearest(x,song)))];}
  }
  song.harmonyChords=chords;
- // Native arp needs sustained chord trigs instead of a dense grid of short notes.
- // On selected newly generated songs only, use T13 or a lead to hold a chord.
- const arpy=['Detroit','Classic Techno','Hypnotic Techno','Melodic Techno','Deep Techno','Electro-Techno','Progressive Techno','Ethereal Techno','Peak Time Techno'];
- if(designed&&arpy.includes(song.genre)&&r()<.70){const candidates=[12,10].filter(i=>!overrides[i]&&song.tracks[i].melodicDesign&&song.tracks[i].machine!=='FM Drum'&&song.sections.filter(s=>s.notes[i].length).length>=3);if(candidates.length){const i=pick(r,candidates),shape=pick(r,['triad','seventh','sus4']);song.arpInputTrack=i;chords[i]={shape,inversion:0,why:shapes[shape].why+' Held chord trigs are prepared as arpeggiator input; the selected sound determines whether they play as a chord or arpeggio.'};for(const s of song.sections){const ns=s.notes[i];if(!ns.length)continue;const groups=new Map();for(const n of ns){const block=Math.floor(n.step/8);if(!groups.has(block))groups.set(block,n);}s.notes[i]=[...groups.values()].map((n,j,a)=>{const p=nearest(n.pitches[0],song),end=Math.min(song.steps-.15,a[j+1]?.step??song.steps-.15);return {...n,pitches:shapes[shape].steps.map(d=>degreeAt(p,d,song)),len:Math.max(.15,Math.min(6,end-n.step-.12))};});}}}
+ // T13 is the only automatically programmed arpeggiator. An optional part
+ // is a chord-tone cycle, never a single-pitch placeholder. Keep the core
+ // rhythmic cell and shared pitches across adjacent sections.
+ const i=12,t=song.tracks[i], arpy=['Detroit','Classic Techno','Hypnotic Techno','Melodic Techno','Deep Techno','Electro-Techno','Progressive Techno','Ethereal Techno','Peak Time Techno'];
+ const existing=song.sections.some(s=>s.notes[i].length), eligible=t.machine!=='FM Drum';
+ if(eligible&&(existing||(arpy.includes(song.genre)&&song.complexity>=35&&r()<.45))){
+  const shape=pick(r,['triad','seventh','sus4']), steps=shapes[shape].steps, dir=pick(r,[1,-1]);
+  const rootNote=60+pc(song), prog=song.genreCore?.progression||[0,0,0,0];
+  const chordAt=step=>{const bar=Math.floor(step/16),d=prog[song.bars===2?bar*2:bar%4]||0;return steps.map(k=>degreeAt(degreeAt(rootNote,d,song),k,song));};
+  if(!existing){const mask=pick(r,[[2,5,7,10,13,15],[1,4,6,9,12,14],[3,6,9,11,14]]);const notes=Array.from({length:song.bars},(_,bar)=>mask.map((step,j)=>({step:bar*16+step,pitches:[rootNote],vel:j%3===0?80:63,len:.55,micro:0}))).flat();for(const k of [1,3,4]){const sec=song.sections[k];sec.notes[i]=structuredClone(notes);if(k===1)sec.notes[i]=sec.notes[i].filter((_,j)=>j%2===0);if(!sec.tracks.includes(i))sec.tracks.push(i);sec.tracks.sort((a,b)=>a-b);}if(song.soundSource!=='captured'&&song.mixLevels)song.mixLevels[i]=Math.max(42,Math.min(song.mixLevels[i]||52,60));}
+  const allSteps=[...new Set(song.sections.flatMap(s=>s.notes[i].map(n=>n.step)))].sort((a,b)=>a-b), index=new Map(allSteps.map((step,j)=>[step,j]));
+  const native=designed&&!overrides[i]&&t.melodicDesign&&arpy.includes(song.genre)&&r()<.70;
+  song.arpPlan={shape,why:shapes[shape].why+' The T13 part cycles tones of this diatonic chord family in the selected scale.',direction:dir===1?'ascending':'descending'};
+  if(native){song.arpInputTrack=i;chords[i]={shape,inversion:0,why:shapes[shape].why+' Held chord trigs feed the native T13 arpeggiator.'};}
+  else delete chords[i];
+  for(const sec of song.sections){let ns=sec.notes[i];if(!ns.length)continue;
+   if(native){const groups=new Map();for(const n of ns){const block=Math.floor(n.step/8);if(!groups.has(block))groups.set(block,n);}sec.notes[i]=[...groups.values()].map((n,j,a)=>{const block=Math.floor(n.step/8),start=block*8+Math.min(3,allSteps.find(step=>Math.floor(step/8)===block)%8);return {...n,step:start,pitches:chordAt(start),len:Math.min(4.5,song.steps-start-.15)};});}
+   else {for(const n of ns){const ps=chordAt(n.step);n.pitches=[ps[mod(dir*index.get(n.step),ps.length)]];n.len=Math.min(n.len,.8);}
+    if(new Set(ns.flatMap(n=>n.pitches)).size<2){if(ns.length>1){const last=ns.at(-1);last.pitches=[chordAt(last.step).find(p=>p!==ns[0].pitches[0])];}else{const n=ns[0],step=n.step+2<song.steps?n.step+2:Math.max(0,n.step-2);if(step!==n.step)ns.push({...n,step,pitches:[chordAt(step).find(p=>p!==n.pitches[0])],len:Math.min(.55,song.steps-step-.15)});ns.sort((a,b)=>a.step-b.step);}}
+   }
+  }
+ }
  refreshNotes(song);return song;
 }
 function writeArp(track,r){const b=track.presetBytes,old=b.slice(),mode=pick(r,[2,3,4]),speed=pick(r,[9,13,13]),noteLen=speed===9?30:14; // 1/8 or 1/16; 1/16 or 1/32 gate
@@ -55,8 +73,9 @@ function performance(song,{designed=false,overrides={},keep=[]}={}){
  // uploads default to unison off; captured kits use captured settings when available.
  for(let i=0;i<16;i++){const t=song.tracks[i];if(locked.has(i))continue;delete t.nativeArp;delete t.voiceUnison;
   if(song.soundSource!=='captured')t.voiceUnison={enabled:false,amount:1,spread:0,why:'One voice per note avoids needless voice stealing.'};else if(t.capturedVoice)t.voiceUnison=structuredClone(t.capturedVoice);
+  if(designed&&!overrides[i]&&t.presetBytes&&i!==12&&t.presetBytes[331]!==0){const before=t.presetBytes[331];t.presetBytes[331]=0;if(t.nativeDesign){const changes=t.nativeDesign.byteChanges||[],old=changes.find(c=>c.offset===331);if(old){old.after=0;if(old.before===0)changes.splice(changes.indexOf(old),1);}else changes.push({offset:331,before,after:0});t.nativeDesign.byteChanges=changes;}}
   if(!designed||overrides[i]||!t.melodicDesign||!t.presetBytes)continue;
-  if(i===arpTrack&&song.sections.some(s=>s.notes[i]?.some(n=>n.pitches.length>1&&n.len>=2))){writeArp(t,r);}
+  if(i===12&&i===arpTrack&&song.sections.some(s=>s.notes[i]?.some(n=>n.pitches.length>1&&n.len>=2))){writeArp(t,r);}
  }
  if(designed&&song.genre!=='Acid Techno'&&r()<.78&&!song.tracks.some(t=>t.voiceUnison?.enabled&&t.keptSound)){
   const candidates=[10,12,11,13].filter(i=>!locked.has(i)&&!overrides[i]&&i!==arpTrack&&song.tracks[i].melodicDesign&&song.tracks[i].machine!=='FM Drum'&&song.sections.some(s=>s.notes[i]?.length)&&song.sections.every(s=>s.notes[i]?.every(n=>n.pitches.length===1)));

@@ -25,6 +25,7 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
  if(current.genreCore)next.genreCore=structuredClone(current.genreCore);else delete next.genreCore;
  next.root=current.root;
  if(current.harmonyChords)next.harmonyChords=structuredClone(current.harmonyChords);else delete next.harmonyChords;
+ if(current.arpPlan)next.arpPlan=structuredClone(current.arpPlan);else delete next.arpPlan;
  if(Number.isInteger(current.arpInputTrack))next.arpInputTrack=current.arpInputTrack;else delete next.arpInputTrack;
  if(next.transitionDesign)next.transitionDesign={...next.transitionDesign,why:'Existing sequence and arrangement retained exactly; new sound-specific filter locks are applied only on matching steps. Audition transitions with the new palette.'};
  if(next.productionStudy)next.productionStudy.goal+=' Sound source swapped on the existing composition; no note, timing, velocity or arrangement changes. New source may need register, articulation or rumble timing adjustments by ear.';
