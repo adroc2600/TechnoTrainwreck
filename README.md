@@ -1,4 +1,10 @@
-# Techno Trainwreck 1.0.5 — Startup packaging hotfix
+## 1.0.7 — Sound-change controls and variation
+
+During a user-requested reroll or automatic-source switch, saved role overrides on unchecked tracks are released for the current genre and firmware. Keep Sound is the authoritative lock. Selecting a specific preset applies it and checks Keep Sound; unchecking it releases its override. Change all releases all current-genre overrides. Reset all overrides to Auto clears saved choices without changing Keep Sound checkboxes. Captured kit mode remains a read of the selected saved sounds, not random selection.
+
+Library selection now searches a wider set of role-appropriate candidates, prefers different synthesis data and favors FM Drum kick seeds in generated mode. Generated melodic voices use more distinct filter, envelope, modulation and drive settings. A bounded reroll search favors changing more actual parameter records. The status distinguishes changed records from changed sound-control data and identifies unchanged tracks. Limited libraries and deliberately constrained voices can still limit differences. Parameter differences are not an audio measurement. Native layout and upload verification are unchanged.
+
+# Techno Trainwreck 1.0.7 — Unison read-back hotfix
 
 21 playable style profiles: the original eight plus Acid Techno, Ambient Techno, Bleep Techno, Breakbeat Techno, Deep Techno, Electro-Techno, Hardgroove, Schranz, Tribal Techno, Dark Techno, Peak Time Techno, Progressive Techno, Ethereal Techno. These profiles share reliable native synthesis mappings but differ in composition, groove, tone targets and educational context. Dark, Peak Time, Progressive and Ethereal are stylistic labels rather than strictly bounded genres; Berlin is a scene. Acid includes a dedicated foreground sequence and native-seeded resonance/envelope/filter-lock treatment; set mono legato and portamento manually for glides. No hardware audition or TB-303 circuit emulation is claimed. See `GENRE-RESEARCH.md`.
 
@@ -8,9 +14,17 @@
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.0.5 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.0.7 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
+
+## 1.0.7 — Unison read-back hotfix
+
+A real OS 1.12 build 0062 A01 failure report showed exactly 16 mismatches against the intended payload: the device changed the disabled-unison amount byte from 0x80 to 0x81 on every track. Unison remains off, but its stored amount must be at least two. The writer now encodes that minimum before sending; the strict full-payload comparison and recovery lock are unchanged. Enabled two-voice unison retains its prior encoding (0x01). The enabled case still requires hardware validation. The diagnostic download button is visible in the production upload section.
+
+If an earlier upload is blocked, stop playback, park outside the destination bank, review backups and run the read-only recovery in the same browser context before explicitly uploading a new song. Do not clear browser storage to bypass recovery.
+
+Run `node unison-readback-test.js` for the sanitized regression and optionally pass a path to a private mismatch JSON to replay its actual frames locally. No user dump is bundled.
 
 ## 1.0.5 — Startup packaging hotfix
 
@@ -188,7 +202,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.0.5>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.0.7>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 

@@ -102,13 +102,14 @@ function assign(song,library,version,overrides={},experimental=false,design=null
  return {p,score,named,exact}}).sort((a,b)=>b.score-a.score);// Randomly choose from credible, closely ranked matches, not the same winner every time.
  // Kick candidates must be actual kick names or tags; prefer explicitly identified
  // kicks over ambiguous tags. Named genre favorites are preferences, not locks.
- const top=cs[0].score,band=i===1?0:i===4||i===5?16:36;
- let shortlist=cs.filter(x=>x.score>=top-band&&!used.has(x.p.name+'|'+x.p.machine)).slice(0,16);
- if(i===0&&!overrides[i]){const explicit=cs.filter(x=>(x.named||x.exact)&&!used.has(x.p.name+'|'+x.p.machine));if(explicit.length)shortlist=explicit.slice(0,24);}
+ const top=cs[0].score,band=i===1?18:i===4||i===5?25:48;
+ let shortlist=cs.filter(x=>x.score>=top-band&&!used.has(x.p.name+'|'+x.p.machine)).slice(0,32);
+ if(i===0&&!overrides[i]){const explicit=cs.filter(x=>(x.named||x.exact||has(x.p,0))&&!used.has(x.p.name+'|'+x.p.machine));const drums=explicit.filter(x=>x.p.machine==='FM Drum');if(design===true&&drums.length)shortlist=drums.slice(0,32);else if(explicit.length)shortlist=explicit.slice(0,32);}
  // Deduplicate names/machines to avoid weighting duplicate project captures.
  const seen=new Set();shortlist=shortlist.filter(x=>{let k=x.p.name+'|'+x.p.machine;if(seen.has(k))return false;seen.add(k);return true;});
  const prev=song.soundRerollPrevious?.[Layout.inverse[i]];
- if(prev&&!overrides[i]){const different=shortlist.filter(x=>x.p.name!==prev.seed||x.p.machine!==prev.machine);if(different.length)shortlist=different;}
+ if(prev&&!overrides[i]){const core=x=>x.p.bytes.slice(28,245).join(',');const different=shortlist.filter(x=>(x.p.name!==prev.seed||x.p.machine!==prev.machine)&&core(x)!==prev.timbre);const byName=shortlist.filter(x=>x.p.name!==prev.seed||x.p.machine!==prev.machine);const byCore=shortlist.filter(x=>core(x)!==prev.timbre);if(different.length)shortlist=different;else if(byCore.length)shortlist=byCore;else if(byName.length)shortlist=byName;}
+ if(design===false&&prev){const cores=new Set();shortlist=shortlist.filter(x=>{const k=x.p.bytes.slice(28,355).join(',');if(cores.has(k))return false;cores.add(k);return true;});}
  let {p,named,exact}=(!overrides[i]&&design!==null&&shortlist.length?shortlist[Math.floor(r()*shortlist.length)]:cs[0]);used.add(p.name+'|'+p.machine);chosen.push(p);why.push({role:roles[i][0],reason:overrides[i]?'Manual role override':i===1&&!exact?'Named kick-tail / low-end candidate; NOT an auditioned rumble':named?'Genre-specific named candidate from the library':exact?'Role name match':'Role tag match',rumbleSubstitute:i===1&&!exact});}applyPresets(song,chosen);song.presetSelection={genre:song.genre,experimental,tracks:why};song.tracks.forEach((t,i)=>{t.presetSelection=why[i]});(root.ForgeComposition||(typeof require==='function'?require('./composition'):null)).adaptPresets(song);return design===null?song:(root.ForgeTechnoDesign||(typeof require==='function'?require('./techno-design'):null)).apply(song,{designed:design,overrides,pool})}
 const capturedFX={...N.FX,...N.RUMBLE_FX};
 const validFX=b=>Array.isArray(b)&&b.length===2&&b.every(n=>Number.isInteger(n)&&n>=0&&n<=255);

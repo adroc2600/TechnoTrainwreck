@@ -27,6 +27,34 @@ with sync_playwright() as pw:
     page.set_content(pre+html,wait_until='load');page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#applySource').disabled")
     assert page.locator("#resetBeforeUpload").count()==0
     assert page.evaluate("song.designMethod==='native-seeded'")
+    page.locator('#overridesDetails summary').click()
+    kick=page.locator('#roleOverrides select').nth(0)
+    key=kick.locator('option').nth(1).get_attribute('value')
+    kick.select_option(key)
+    assert page.locator('#keepSound0').is_checked()
+    assert page.evaluate("song.tracks[0].presetSelection.reason==='Manual role override'")
+    beforeKick=page.evaluate('JSON.stringify(song.tracks[0].presetBytes.slice(28,355))')
+    page.locator('#keepSound0').uncheck()
+    assert kick.input_value()==''
+    page.locator('#applySource').click()
+    assert page.evaluate('JSON.stringify(song.tracks[0].presetBytes.slice(28,355))')!=beforeKick
+    assert page.evaluate("song.tracks[0].presetSelection.reason!=='Manual role override'")
+    # Test a saved override with no Keep checkbox (the reported upgrade case).
+    kick.select_option(key)
+    page.evaluate('window.forgeResetSoundKeeps()')
+    beforeKick=page.evaluate('JSON.stringify(song.tracks[0].presetBytes.slice(28,355))')
+    page.locator('#applySource').click()
+    assert kick.input_value()==''
+    assert page.evaluate('JSON.stringify(song.tracks[0].presetBytes.slice(28,355))')!=beforeKick
+    assert 'locked by your manual role override' not in page.locator('#sourceFeedback').inner_text()
+    assert 'different sound parameter data' in page.locator('#sourceFeedback').inner_text()
+    kick.select_option(key)
+    page.locator('#resetRoleOverrides').click()
+    assert kick.input_value()=='' and page.locator('#keepSound0').is_checked()
+    page.locator('#changeAllSounds').click()
+    assert not page.locator('#keepSound0').is_checked()
+    print('PASS: selecting preset checks Keep, unchecking releases override, saved stale override cleared on reroll, reset and Change all',flush=True)
+    page.locator('#overridesDetails summary').click()
     page.locator('#keepSound0').check()
     page.locator('#keepSound7').check()
     locked=page.evaluate('JSON.stringify([song.tracks[0].presetBytes,song.tracks[7].presetBytes])')

@@ -8,7 +8,7 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
  const F=root.Forge||(typeof require==='function'?require('./engine'):null);
  const next=F.generate({genre:current.genre,bpm:current.bpm,bars:current.bars,complexity:current.complexity,swing:current.swing,seed:current.seed});
  if(soundSeed!==undefined){if(!Number.isInteger(soundSeed)||soundSeed<0||soundSeed>0xffffffff)throw Error('Invalid sound seed');next.soundSeed=soundSeed;}
- next.soundRerollPrevious=current.tracks.map(t=>({seed:t.nativeDesign?.seed||t.presetName,machine:t.machine,variant:t.soundVariant}));
+ next.soundRerollPrevious=current.tracks.map(t=>({seed:t.nativeDesign?.seed||t.presetName,machine:t.machine,variant:t.soundVariant,timbre:soundSeed===undefined?undefined:coreData(t)}));
  next.soundSourceSwapDraft=true; if(current.harmonyScale)next.harmonyScale=structuredClone(current.harmonyScale);else delete next.harmonyScale;
  assign(next); delete next.soundSourceSwapDraft; delete next.soundRerollPrevious; // Throws before touching the current song if a source is unavailable.
  const clean=notes=>structuredClone(notes||[]).map(n=>{delete n.cutoffLock;return n;});
@@ -48,21 +48,31 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
 // Reroll the palette independently of the composition. Try a few seeds if a
 // limited compatible library happens to select the exact same sound records.
 function reroll(current,assign,nextSeed,{keep=[]}={}){
- const palette=s=>JSON.stringify(s.tracks.map(t=>[t.presetBytes?t.presetBytes.slice(28,355):t.recipe||null,voiceData(t)]));
  if(new Set(keep).size===16)return {song:current,changed:false};
- const before=palette(current);let next,seed=(nextSeed()>>>0);const previous=current.soundSeed??current.seed;
- if(seed===previous)seed=(seed+1)>>>0;
- for(let i=0;i<6;i++){
+ let best=null,bestScore=-1,seed=(nextSeed()>>>0);const previous=current.soundSeed??current.seed;
+ const eligible=16-new Set(keep).size;
+ // Prefer a candidate changing more real sound controls, not just names or tags.
+ // A bounded search avoids repeated palettes without requiring any MIDI reads.
+ for(let i=0;i<4;i++){
    if(seed===previous)seed=(seed+1)>>>0;
-   next=swap(current,assign,{soundSeed:seed,keep});
-   if(palette(next)!==before)return {song:next,changed:true};
+   const next=swap(current,assign,{soundSeed:seed,keep});
+   const audible=timbreDifferences(current,next).length,records=differences(current,next).length;
+   const score=audible*100+records;
+   if(score>bestScore){best=next;bestScore=score;}
+   if(audible===eligible)break;
    seed=(seed+0x9e3779b9)>>>0;
  }
- return {song:next,changed:false};
+ return {song:best,changed:timbreDifferences(current,best).length>0};
 }
+// Ignore preset name, tags, header and footer. Include native synthesis and
+// performance data, but don't equate these differences with measured audio.
+function coreData(t){return t?.presetBytes?Array.from(t.presetBytes.slice(28,245)).join(','):JSON.stringify(t?.recipe||null)}
+function timbreData(t){return JSON.stringify([coreData(t),t?.presetBytes?.slice(245,355)||null,voiceData(t)])}
+function timbreDifferences(before,after){return after.tracks.map((t,i)=>timbreData(t)!==timbreData(before?.tracks?.[i])?i:null).filter(i=>i!==null)}
+
 function trackData(t){return JSON.stringify([t?.presetBytes||t?.recipe||null,voiceData(t)])}
 function voiceData(t){const u=t?.voiceUnison;return u?[u.enabled,u.amount,u.spread,u.allocation||0]:null}
 function differences(before,after){return after.tracks.map((t,i)=>trackData(t)!==trackData(before?.tracks?.[i])?i:null).filter(i=>i!==null)}
 function patchId(t){let h=2166136261;for(const c of trackData(t))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16).padStart(8,'0')}
-root.ForgeSourceSwitch={swap,reroll,differences,patchId};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
+root.ForgeSourceSwitch={swap,reroll,differences,timbreDifferences,patchId};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
 })(typeof window!=='undefined'?window:globalThis);
