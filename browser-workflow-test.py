@@ -30,6 +30,11 @@ with sync_playwright() as pw:
   data={'forge-library-v1':json.dumps(lib)} if cached else {}
   pre='<script>const storage='+json.dumps(data)+';Object.defineProperty(window,"localStorage",{value:{getItem:k=>storage[k]||null,setItem:(k,v)=>storage[k]=v}});window.fixture='+json.dumps(fixture)+';</script>'
   page.set_content(pre+html,wait_until='load',timeout=90000)
+  if not cached:
+   # Library reads are deferred until generation needs a missing sound.
+   page.wait_for_function("document.querySelector('#autoScanState').textContent.includes('scan starts on Generate') && !document.querySelector('#generate').disabled")
+   assert page.evaluate('mock.reads===0 && mock.writes===0')
+   page.locator('#generate').click()
   page.wait_for_function("/Automatic scan complete|Compatible library ready/.test(document.querySelector('#autoScanState').textContent) && !document.querySelector('#generate').disabled",timeout=90000)
   print('cached',cached,page.locator('#autoScanState').inner_text(),page.locator('#libraryState').inner_text(),page.evaluate('mock.reads'),flush=True)
   assert page.locator('#legacyMigration').count()==0

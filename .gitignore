@@ -1,6 +1,8 @@
 # Private Digitone II preset records (keep library.js tracked)
 personal-library.js
 forge-sound-library*.json
+# Techno Trainwreck — private local reference materials
+/References/
 
 # Hardware captures, backups and exports
 *.syx

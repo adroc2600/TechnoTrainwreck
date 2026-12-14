@@ -1,3 +1,11 @@
+## 1.0.8 — Acid Techno listening build
+
+Generate a new **Acid Techno** song in generated sound mode. A compatible Wavetone source gives T08 a resonant bass phrase with alternating replies, linked gates and a changing filter contour. At 0% modulation, velocity and two brightness levels still articulate the rhythm. Increase complexity for a wider sweep and shorter, stronger filter envelope. Mono legato and legato-only glide are programmed on this generated voice. Their audible behavior still needs a Digitone II check.
+
+Listen for the kick-following **T09 rumble in the Outro**. T08 rests there. The automatic tail needs a suitable low FM Drum source. Muting T09 or deleting its last trig removes the automatic tail effect settings. T13 may play a native arpeggio from held chord inputs at 50% complexity or above. The guide lists the actual inputs, preset modes, mixer levels and routing for the current song.
+
+Loading a saved song or changing sounds keeps the written arrangement. Choose a single preset to replace just its track. Manual and captured sounds retain their own settings, so the generated glide or tail may be absent. Run `node acid-phase1-test.js` for the offline synthetic regression matrix.
+
 ## 1.0.8 — T13 arpeggio consistency
 
 New compositions use T13 for optional arpeggios, with either held diatonic chords feeding the native arpeggiator or explicit chord-tone sequences. Genres that do not need arpeggios may leave T13 empty. Automatically programmed native ARP is restricted to T13; auto-selected existing presets prefer ARP-off outside T13 if available. Existing/captured records and kept or manually selected sounds are not forcibly rewritten. Rerolls preserve the composition, so replacing a native-ARP patch with an ARP-off sound can produce held chords until a new composition is generated. The guide now displays per-pattern T13 activity, actual preset ARP mode, unison, and written pitches/trig order, and explicitly distinguishes single-pitch pulses from arpeggios. It describes encoded intent, not independently observed hardware panel values. No new native mappings or upload verification changes. Generate a new song for the new arrangement behavior.
@@ -10,7 +18,7 @@ Library selection now searches a wider set of role-appropriate candidates, prefe
 
 # Techno Trainwreck 1.0.6 — Unison read-back hotfix
 
-21 playable style profiles: the original eight plus Acid Techno, Ambient Techno, Bleep Techno, Breakbeat Techno, Deep Techno, Electro-Techno, Hardgroove, Schranz, Tribal Techno, Dark Techno, Peak Time Techno, Progressive Techno, Ethereal Techno. These profiles share reliable native synthesis mappings but differ in composition, groove, tone targets and educational context. Dark, Peak Time, Progressive and Ethereal are stylistic labels rather than strictly bounded genres; Berlin is a scene. Acid includes a dedicated foreground sequence and native-seeded resonance/envelope/filter-lock treatment; set mono legato and portamento manually for glides. No hardware audition or TB-303 circuit emulation is claimed. See `GENRE-RESEARCH.md`.
+21 playable style profiles: the original eight plus Acid Techno, Ambient Techno, Bleep Techno, Breakbeat Techno, Deep Techno, Electro-Techno, Hardgroove, Schranz, Tribal Techno, Dark Techno, Peak Time Techno, Progressive Techno, Ethereal Techno. These profiles share reliable native synthesis mappings but differ in composition, groove, tone targets and educational context. Dark, Peak Time, Progressive and Ethereal are stylistic labels rather than strictly bounded genres; Berlin is a scene. Acid includes a dedicated foreground sequence and native-seeded resonance/envelope/filter-lock treatment; check the selected sound’s mono legato and portamento settings for glides. No hardware audition or TB-303 circuit emulation is claimed. See `GENRE-RESEARCH.md`.
 
 # TECHNO TRAINWRECK
 

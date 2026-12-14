@@ -47,12 +47,22 @@ function compose(song,{designed=false,overrides={}}={}){
   const chordAt=step=>{const bar=Math.floor(step/16),d=prog[song.bars===2?bar*2:bar%4]||0;return steps.map(k=>degreeAt(degreeAt(rootNote,d,song),k,song));};
   if(!existing){const mask=pick(r,[[2,5,7,10,13,15],[1,4,6,9,12,14],[3,6,9,11,14]]);const notes=Array.from({length:song.bars},(_,bar)=>mask.map((step,j)=>({step:bar*16+step,pitches:[rootNote],vel:j%3===0?80:63,len:.55,micro:0}))).flat();for(const k of [1,3,4]){const sec=song.sections[k];sec.notes[i]=structuredClone(notes);if(k===1)sec.notes[i]=sec.notes[i].filter((_,j)=>j%2===0);if(!sec.tracks.includes(i))sec.tracks.push(i);sec.tracks.sort((a,b)=>a-b);}if(song.soundSource!=='captured'&&song.mixLevels)song.mixLevels[i]=Math.max(42,Math.min(song.mixLevels[i]||52,60));}
   const allSteps=[...new Set(song.sections.flatMap(s=>s.notes[i].map(n=>n.step)))].sort((a,b)=>a-b), index=new Map(allSteps.map((step,j)=>[step,j]));
-  const native=designed&&!overrides[i]&&t.melodicDesign&&arpy.includes(song.genre)&&r()<.70;
+  // Acid only converts an existing answer, never the T08 line. Use a
+  // separate seed so sound selection cannot turn a written hook into an arp.
+  const acidArp=song.genre==='Acid Techno'&&existing&&song.complexity>=50&&random(song.seed^0xaced13)()<.45;
+  const native=designed&&!overrides[i]&&t.melodicDesign&&(acidArp||arpy.includes(song.genre)&&r()<.70);
   song.arpPlan={shape,why:shapes[shape].why+' The T13 part cycles tones of this diatonic chord family in the selected scale.',direction:dir===1?'ascending':'descending'};
   if(native){song.arpInputTrack=i;chords[i]={shape,inversion:0,why:shapes[shape].why+' Held chord trigs feed the native T13 arpeggiator.'};}
   else delete chords[i];
   for(const sec of song.sections){let ns=sec.notes[i];if(!ns.length)continue;
-   if(native){const groups=new Map();for(const n of ns){const block=Math.floor(n.step/8);if(!groups.has(block))groups.set(block,n);}sec.notes[i]=[...groups.values()].map((n,j,a)=>{const block=Math.floor(n.step/8),start=block*8+Math.min(3,allSteps.find(step=>Math.floor(step/8)===block)%8);return {...n,step:start,pitches:chordAt(start),len:Math.min(4.5,song.steps-start-.15)};});}
+   if(native){const groups=new Map();for(const n of ns){const block=Math.floor(n.step/8);if(!groups.has(block))groups.set(block,n);}sec.notes[i]=[...groups.values()].map((n,j,a)=>{const block=Math.floor(n.step/8);
+    // Start in the original hole. Keep the gate inside this half bar.
+    if(acidArp){
+     const gaps=Array.from({length:5},(_,j)=>block*8+j).filter(step=>!sec.notes[7].some(q=>q.step===step));
+     const start=gaps.sort((u,v)=>Math.abs(u-n.step)-Math.abs(v-n.step))[0]??block*8;
+     return {...n,step:start,pitches:chordAt(start),len:Math.min(4.5,block*8+8-start-.15)};
+    }
+    const start=block*8+Math.min(3,allSteps.find(step=>Math.floor(step/8)===block)%8);return {...n,step:start,pitches:chordAt(start),len:Math.min(4.5,song.steps-start-.15)};});}
    else {for(const n of ns){const ps=chordAt(n.step);n.pitches=[ps[mod(dir*index.get(n.step),ps.length)]];n.len=Math.min(n.len,.8);}
     if(new Set(ns.flatMap(n=>n.pitches)).size<2){if(ns.length>1){const last=ns.at(-1);last.pitches=[chordAt(last.step).find(p=>p!==ns[0].pitches[0])];}else{const n=ns[0],step=n.step+2<song.steps?n.step+2:Math.max(0,n.step-2);if(step!==n.step)ns.push({...n,step,pitches:[chordAt(step).find(p=>p!==n.pitches[0])],len:Math.min(.55,song.steps-step-.15)});ns.sort((a,b)=>a.step-b.step);}}
    }
@@ -73,7 +83,7 @@ function performance(song,{designed=false,overrides={},keep=[]}={}){
  // uploads default to unison off; captured kits use captured settings when available.
  for(let i=0;i<16;i++){const t=song.tracks[i];if(locked.has(i))continue;delete t.nativeArp;delete t.voiceUnison;
   if(song.soundSource!=='captured')t.voiceUnison={enabled:false,amount:1,spread:0,why:'One voice per note avoids needless voice stealing.'};else if(t.capturedVoice)t.voiceUnison=structuredClone(t.capturedVoice);
-  if(designed&&!overrides[i]&&t.presetBytes&&i!==12&&t.presetBytes[331]!==0){const before=t.presetBytes[331];t.presetBytes[331]=0;if(t.nativeDesign){const changes=t.nativeDesign.byteChanges||[],old=changes.find(c=>c.offset===331);if(old){old.after=0;if(old.before===0)changes.splice(changes.indexOf(old),1);}else changes.push({offset:331,before,after:0});t.nativeDesign.byteChanges=changes;}}
+  if(designed&&!overrides[i]&&t.presetBytes&&(i!==12||song.genre==='Acid Techno')&&t.presetBytes[331]!==0){const before=t.presetBytes[331];t.presetBytes[331]=0;if(t.nativeDesign){const changes=t.nativeDesign.byteChanges||[],old=changes.find(c=>c.offset===331);if(old){old.after=0;if(old.before===0)changes.splice(changes.indexOf(old),1);}else changes.push({offset:331,before,after:0});t.nativeDesign.byteChanges=changes;}}
   if(!designed||overrides[i]||!t.melodicDesign||!t.presetBytes)continue;
   if(i===12&&i===arpTrack&&song.sections.some(s=>s.notes[i]?.some(n=>n.pitches.length>1&&n.len>=2))){writeArp(t,r);}
  }

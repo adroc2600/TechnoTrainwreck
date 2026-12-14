@@ -136,4 +136,26 @@ with sync_playwright() as pw:
     assert 'patch records changed' in page.locator('#sourceFeedback').inner_text()
     assert not errors,errors
     print('PASS: explicit six-pattern upload, opt-in preset reroll and mode-switch uploads, exact stored patch bytes, unchanged composition, no writes after opt-out',flush=True)
+    # Start with no Keep selections and no enabled upload options.
+    page=b.new_page()
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.set_content(pre+html,wait_until='load')
+    page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#generate').disabled")
+    page.locator('#genre').select_option('Acid Techno')
+    page.locator('#generate').click()
+    page.wait_for_function("song.genre==='Acid Techno' && song.designMethod==='native-seeded'")
+    page.locator('#overridesDetails summary').click()
+    for track, name in [(0, 'PERC · FM Drum'), (8, 'BD SINE 2 · FM Drum'), (7, 'BASS · FM Tone')]:
+        page.evaluate('window.beforeEdit=structuredClone(song)')
+        page.locator('#roleOverrides select').nth(track).select_option(label=name)
+        assert page.locator('#keepSound'+str(track)).is_checked()
+        assert page.evaluate('ForgeSourceSwitch.differences(beforeEdit,song)')==[track]
+        assert page.evaluate('JSON.stringify(song.mixLevels)===JSON.stringify(beforeEdit.mixLevels)')
+        assert page.evaluate('JSON.stringify(song.sections.map(s=>s.tracks))===JSON.stringify(beforeEdit.sections.map(s=>s.tracks))')
+    assert not page.locator('#keepSound1').is_checked()
+    assert page.evaluate("!song.rumbleDesign && song.sections[5].notes[8].length>0")
+    assert page.evaluate("ForgeReport.make(song).includes('Manual override · BD SINE 2 · FM Drum')")
+    assert page.evaluate('mock.reads.length===0 && mock.writes===0')
+    assert not errors,errors
+    print('PASS: Acid manual kick, T09 and T08 selections preserve the other 15 patches and mixer with no device activity',flush=True)
     b.close()

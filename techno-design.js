@@ -66,14 +66,29 @@ function pickVariant(song,i,options,rng){const F=root.Forge||(typeof require==='
 // Dedicated acid voice, based on the documented Wavetone/LP4 panel and
 // SYXGRID's measured preset setup offsets (see GENRE-RESEARCH.md).
 // This is an independently authored recipe, not an imported factory patch.
+function acidSettings(v,env,decay){
+ return {29:64,30:64,31:64,33:64,34:v.wave,35:0,36:50,37:v.pd,38:120,39:64,40:0,41:0,42:50,43:50,44:0,45:0,46:0,47:0,51:0,56:64,57:64,73:0,74:v.cut,75:v.res,76:env,77:0,78:0,79:decay,80:0,81:14,82:0,83:12,84:127,85:1,86:0,87:0,88:127,89:49,90:76,91:7,92:0,93:9,94:0,95:64,96:112,97:1,98:1,99:64,100:v.glide,101:0,102:0,103:0,104:v.drive,105:0,106:1};
+}
+// Match the existing guarded editor. Never choose a protected value as a
+// writable template, even if its name ranks above a compatible source.
+const acidControls=Object.keys(acidSettings({})).map(Number);
+function rumbleCompatible(b){return b[244]===2&&(b[245]===0||b[245]===1)&&get(b,33)>=20*256&&get(b,33)<=42*256&&[34,35,36,38,44,48,49,54,55,56,57,74,75,76,77,82,83,84,87,88,89,90,91,92,93,94,95,96,97,98,104].every(id=>get(b,id)<=0x7fff);}
+function acidCompatible(bytes){return acidControls.every(id=>get(bytes,id)<=0x7fff);}
 function acidVoice(song,i,edit,rng){
  const t=song.tracks[i];if(t.machine!=='Wavetone')throw Error('Generated Acid Techno needs a compatible Wavetone template; import or scan more sounds.');
  const variants=[{name:'Classic saw squelch',wave:80,pd:50,cut:40,res:91,env:104,dec:35,drive:18,glide:28},{name:'Hollow square acid',wave:120,pd:50,cut:43,res:100,env:109,dec:40,drive:24,glide:32},{name:'Driven saw acid',wave:80,pd:50,cut:36,res:99,env:112,dec:43,drive:39,glide:35}];
  const v=pickVariant(song,i,variants,rng),before=t.presetBytes.slice();t.soundVariant=v.name;
- const why=v.name+': a single primary saw/square oscillator, centered tune and linear offset, no oscillator interaction, LP4 filter, high resonance and a short positive filter envelope. Mono legato with legato-only glide; short gates retrigger and overlapping gates connect. Velocity changes loudness and cutoff locks brighten accents. No inherited arp or modulation routing. Hardware audition required.';
+ // Keep pitch, resonance and drive stable across the sweep. At greater
+ // depth a shorter, stronger filter transient leaves room for bright accents.
+ const depth=song.complexity/100;
+ const env=v.env-Math.round(6*(1-depth)), decay=v.dec+Math.round(10-18*depth);
+ const why=v.name+' target. One primary oscillator, LP4 with a positive filter envelope, short release and bounded drive. Mono legato and legato-only glide are intended to connect overlapping gates. Check the waveform and pitch transitions by ear.';
  edit(i,(set,b)=>{
-  const params={29:64,30:64,31:64,33:64,34:v.wave,35:0,36:50,37:v.pd,38:120,39:64,40:0,41:0,42:50,43:50,44:0,45:0,46:0,47:0,51:0,56:64,57:64,73:0,74:v.cut,75:v.res,76:v.env,77:0,78:0,79:v.dec,80:0,81:14,82:0,83:12,84:127,85:1,86:0,87:0,88:127,89:49,90:76,91:7,92:0,93:9,94:0,95:64,96:112,97:1,98:1,99:64,100:v.glide,101:0,102:0,103:0,104:v.drive,105:0,106:1};
-  for(const [id,value] of Object.entries(params))set(+id,value);
+  const params=acidSettings(v,env,decay);
+  for(const [id,value] of Object.entries(params)){
+   set(+id,value);
+   if(get(b,+id)!==value*256)throw Error('T08 Acid recipe cannot safely set control '+id+'. Choose a compatible Wavetone source or a manual T08 override.');
+  }
   // Explicitly select filter machine and play/portamento setup. These are
   // separate one-byte fields, NOT parameter words.
   for(const [off,value] of Object.entries({245:1,246:2,251:0,324:3,325:0,326:100,327:2,328:0,329:1,330:0,331:0}))b[+off]=value;
@@ -246,7 +261,7 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
    const rp=rumbleProfiles[song.genre];
    // Prefer the actual kick only if its native filter and tuning are suitable.
    // Otherwise choose a low-frequency FM Drum source, never a random bass/pad.
-   const usable=b=>b[244]===2&&(b[245]===0||b[245]===1)&&get(b,33)>=20*256&&get(b,33)<=42*256&&[34,35,36,38,44,48,49,54,55,56,57,74,75,76,77,82,83,84,87,88,89,90,91,92,93,94,95,96,97,98,104].every(id=>get(b,id)<=0x7fff);
+   const usable=rumbleCompatible;
    let base=usable(seeds[0].presetBytes)?seeds[0]:null;
    if(!base){const candidates=pool.filter(x=>usable(x.bytes)&&/^(BD |KICK|CLASSIC BD)/i.test(x.name));const fallback=['BD SINE 2','BD SINE 3','CLASSIC BD 2','BD SINE 1','DEEP KICK'].map(n=>candidates.find(x=>x.name===n)).find(Boolean)||candidates[0];if(fallback)base={machine:fallback.machine,presetName:fallback.name,presetVersion:fallback.version,presetBytes:fallback.bytes,presetMigration:fallback.migration?{sourceVersion:fallback.sourceVersion,method:fallback.migration}:undefined};}
    if(base){
@@ -256,14 +271,15 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
      s(34,Math.min(get(b,34)>>8,22));s(35,Math.min(get(b,35)>>8,20));s(36,rp.fold);s(38,Math.min(get(b,38)>>8,12));s(44,Math.min(get(b,44)>>8,22));s(48,Math.min(get(b,48)>>8,18));s(49,Math.max(32,Math.min(get(b,49)>>8,75)));s(54,rp.noise);s(55,0);s(56,rp.body);s(57,127);
      s(74,rp.cut);s(75,hard?9:5);s(76,64);if(b[245]===0)s(77,0);s(82,0);s(83,0);s(84,127);
      s(87,rp.attack);s(88,0);s(89,112);s(90,rp.sustain);s(91,12);s(97,1);s(98,1);s(96,118);s(104,rp.drive);s(92,0);s(93,rp.delaySend);s(94,rp.wet);s(95,64);
-    },'Delay-and-reverb-fed techno rumble: stronger FM Drum body, softened transient, less restrictive source filtering, sustained amp envelope, dark rhythmic delay and substantial shared reverb. The source starts one sixteenth after T01; T09 direct signal is ducked when selected, but shared wet returns bypass compression so the tail can remain audible. Not resampled audio.',base);
+    },song.genre==='Acid Techno'?'Low FM Drum source with softened transient, ADSR and sends into shared delay and reverb. Check the active events and compressor selection in the routing tables.':'Delay-and-reverb-fed techno rumble: stronger FM Drum body, softened transient, less restrictive source filtering, sustained amp envelope, dark rhythmic delay and substantial shared reverb. The source starts one sixteenth after T01; T09 direct signal is ducked when selected, but shared wet returns bypass compression so the tail can remain audible. Not resampled audio.',base);
     song.rumbleDesign={kind:'native reverb-fed rumble',why:t[1].nativeDesign.why,onset:1,gate:rp.gate,wetSend:rp.wet,delaySend:rp.delaySend,delayTime:rp.delayTime,feedback:rp.feedback,delayHP:rp.delayHP,delayLP:rp.delayLP,delayVolume:100,sharedReturn:true,duckWetFX:false,ampVolume:118,trackLevel:rp.level,sourcePitch:60,sourceName:base.presetName,bodyDecay:rp.body,cutoff:rp.cut,fold:rp.fold,drive:rp.drive,attack:rp.attack,sustain:rp.sustain,reverbDecay:rp.decay,reverbVolume:100,reverbHP:3,reverbLP:hard?70:62,reverbPre:3};
-    // Make the rumble auditionable in Groove for every genre. Retain bass in the
-    // existing bass scenes; don't stack a new low-end voice on top of it.
+    if(song.genre==='Acid Techno')song.rumbleDesign.velocity=rp.velocity;
+    // This is a provisional Groove template. The final Acid arrangement
+    // restores T08 here and derives its T09 tail from the Outro kicks.
     const groove=song.sections[1];groove.tracks=groove.tracks.filter(i=>i!==2);groove.notes[2]=[];if(!groove.tracks.includes(1))groove.tracks.push(1);groove.tracks.sort((a,b)=>a-b);
     for(const sec of song.sections){if(!sec.tracks.includes(1))continue;sec.notes[1]=sec.notes[0].filter(n=>n.step+1<song.steps).map((n,i)=>({step:n.step+1,pitches:[60],vel:rp.velocity-(i%2)*4,len:Math.min(rp.gate,song.steps-n.step-1-.15),micro:0}));}
     if(song.genre!=='Acid Techno'&&!['Breakbeat Techno','Electro-Techno'].includes(song.genre))song.productionStudy.goal+=' Groove showcases the delay-and-reverb-fed rumble instead of the pitched bass; other bass scenes are retained.';
-    // Pattern-specific reverb settings are encoded in native.js, only where T09 plays.
+    // native.js resolves shared returns against the final arrangement and mutes.
    }else{ // Do not advertise a random low-end preset as a rumble.
     t[1].presetSelection={role:'rumble',reason:'No safe compatible FM Drum rumble source; unverified substitute retained. Import a compatible low kick or choose a manual override.',rumbleSubstitute:true};song.presetSelection.tracks[1]=t[1].presetSelection;
    }
@@ -285,11 +301,11 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
  // Avoid stacking wet tail on low end and keep master drive neutral. Delay time
  // untouched: native time-to-note calibration is not established here.
  song.kitFX.masterDrive=0;song.kitFX.patternVolume=82;if(dub){song.kitFX.feedback=54;song.kitFX.delayVolume=100;}else if(minimal){song.kitFX.feedback=20;song.kitFX.delayVolume=100;}
- linkedArrangement(song,overrides,designed);(root.ForgeComposition||(typeof require==='function'?require('./composition'):null)).special(song,{designed,overrides});if(['Breakbeat Techno','Electro-Techno'].includes(song.genre)){delete song.rumbleDesign;}if(song.genre==='Acid Techno'){if(song.rumbleDesign)song.rumbleDesign.why+=' Acid uses this tail only in the outro, not underneath the main acid cell.';levels[2]=100;levels[7]=35;levels[8]=34;levels[10]=30;song.productionStudy.goal+=' Acid T08 is the foreground in Intro through Peak; generated Wavetone uses programmed mono-legato and legato-only portamento; verify glide and filter behavior on hardware. ';}if(designed){const melodicLevels={7:dub?67:58,8:52,9:38,10:56,11:32,13:34,14:36};for(const [i,level] of Object.entries(melodicLevels))levels[i]=song.genre==='Acid Techno'?Math.min(level,38):level;}
+ linkedArrangement(song,overrides,designed);(root.ForgeComposition||(typeof require==='function'?require('./composition'):null)).special(song,{designed,overrides});if(['Breakbeat Techno','Electro-Techno'].includes(song.genre)){delete song.rumbleDesign;}if(song.genre==='Acid Techno'){if(song.rumbleDesign)song.rumbleDesign.why+=' Acid reserves the tail for the Outro.';levels[2]=100;levels[7]=35;levels[8]=34;levels[10]=30;song.productionStudy.goal='T08 carries the Acid phrase through Peak. Check articulation against the selected sound.';}if(designed){const melodicLevels={7:dub?67:58,8:52,9:38,10:56,11:32,13:34,14:36};for(const [i,level] of Object.entries(melodicLevels))levels[i]=song.genre==='Acid Techno'?Math.min(level,38):level;}
  const expanded=["Acid Techno", "Ambient Techno", "Bleep Techno", "Breakbeat Techno", "Deep Techno", "Electro-Techno", "Hardgroove", "Schranz", "Tribal Techno", "Dark Techno", "Peak Time Techno", "Progressive Techno", "Ethereal Techno"].includes(song.genre);if(expanded){const C=root.ForgeComposition||(typeof require==='function'?require('./composition'):null),target=C.profiles[song.genre].levels;for(let i=0;i<16;i++){if(i===1&&song.rumbleDesign)continue;levels[i]=target[i];}}
  if(song.genre!=='Acid Techno'){const C=root.ForgeComposition||(typeof require==='function'?require('./composition'):null);C.genreArrangement(song,{designed,overrides});if(!designed)C.adaptPresets(song);}
  for(let i=0;i<16;i++){let sec=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);t[i].notes=sec?JSON.parse(JSON.stringify(sec.notes[i])):[];}
  return song;
 }
-root.ForgeTechnoDesign={apply,profiles,labels,rumbleProfiles,melodicStyle};if(typeof module!=='undefined')module.exports=root.ForgeTechnoDesign;
+root.ForgeTechnoDesign={apply,acidCompatible,rumbleCompatible,profiles,labels,rumbleProfiles,melodicStyle};if(typeof module!=='undefined')module.exports=root.ForgeTechnoDesign;
 })(typeof window!=='undefined'?window:globalThis);

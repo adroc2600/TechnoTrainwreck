@@ -49,6 +49,93 @@ function variation(song,p,r,pick){
 }
 function chordNotes(degree,root,voicing,inversion){let notes=voicing.map(d=>degree(root+d,4)).sort((a,b)=>a-b);for(let i=0;i<Math.min(inversion||0,notes.length-1);i++){notes.push(notes.shift()+12);notes.sort((a,b)=>a-b);}while(Math.max(...notes)>74)notes=notes.map(n=>n-12);while(Math.min(...notes)<48)notes=notes.map(n=>n+12);return [...new Set(notes)].sort((a,b)=>a-b);}
 const clone=x=>JSON.parse(JSON.stringify(x));
+// Canonical roles here. Relayout moves bass to T08 and tail to T09.
+function acidLine(song,phrase,cell,pitch,k,lock){
+ const {mask,acc,slides}=phrase, notes=[], depth=song.complexity/100;
+ const base=lock?song.tracks[2].presetBytes[28+74*2]:0;
+ for(let bar=0;bar<song.bars;bar++){
+  const answer=bar%2===1;
+  // Keep the head and the entire slide chains. Vary a detached response.
+  const free=mask.map((_,i)=>i).filter(i=>i>0&&!slides.includes(i)&&!slides.includes(i-1));
+  const reply=free.at(-1);
+  for(let j=0;j<mask.length;j++){
+   const step=bar*16+mask[j],progress=step/song.steps;
+   const slide=slides.includes(j)&&mask[j+1]===mask[j]+1&&cell[j]!==cell[j+1];
+   if(k===0&&free.includes(j)&&j!==reply)continue;
+   if(k===2&&j>0&&!slide&&!slides.includes(j-1))continue;
+   if(k===3&&j===reply&&bar===song.bars-1)continue;
+   const response=j===reply&&(answer||k===4);
+   const interval=response?(k===4&&!answer?12:cell[j]===0?7:0):cell[j];
+   const accent=acc.includes(j)||response;
+   const motion=[-12+14*progress,18*progress,-9+8*progress,34*progress,16+10*Math.sin(progress*2*Math.PI)][k];
+   const vel=(accent?113:77)+[-8,0,-12,Math.round(8*progress),4][k]+Math.round(depth*(accent?5:-9));
+   // A delayed source must release before its straight destination ends.
+   // Preserve an overlap into a delayed destination and a gap at the wrap.
+   const late=step%2?song.swing/100:0;
+   const linked=Math.min(1.375,1.4375-Math.ceil(late*16)/16);
+   const detached=response&&late<.25 ? .75 : response||k===2 ? .625 : .5;
+   const len=slide?linked:detached;
+   const n={step,pitches:[pitch+interval],vel,len,micro:0};
+   // Velocity and a fixed brightness contrast are articulation even at zero.
+   // A separate bounded sweep and close accents add progressively more motion.
+   if(lock){
+    const paired=accent&&notes.at(-1)?.vel>95&&step-notes.at(-1).step<=2;
+    n.cutoffLock=Math.max(18,Math.min(100,base+(accent?12:-3)+Math.round(depth*(motion+(paired?5:0)))));
+   }
+   notes.push(n);
+  }
+ }
+ return notes;
+}
+function acidDrums(sec,k,steps){
+ // Keep the kick and clap landmarks. Answer the odd bar with an open space
+ // before the turnaround and accent a surviving hat away from a bass attack.
+ const hats=sec.notes[4], bass=new Set(sec.notes[2].map(n=>n.step));
+ sec.notes[4]=hats.filter(n=>!(n.step%32>=30||k===3&&n.step>=steps-2));
+ for(const n of sec.notes[4]){
+  const answer=n.step%32>=16;
+  const lift=k===3?Math.round(15*n.step/steps):k===4?9:0;
+  n.vel=Math.max(1,Math.min(115,55+lift+(bass.has(n.step)?-9:7)+(answer?8:0)));
+ }
+ if(k===4)for(const n of sec.notes[6])if(n.step%16>=12)n.vel=Math.min(115,n.vel+12);
+}
+function acidSections(song,phrase,cell,pitch,designed,overrides){
+ const r=song.rumbleDesign?.kind==='native reverb-fed rumble'?song.rumbleDesign:null;
+ const fallback=clone(song.sections.map(s=>s.notes[1]).sort((a,b)=>b.length-a.length)[0]);
+ const lock=designed&&!overrides[2]&&song.tracks[2].melodicDesign?.filterLock;
+ const directions=['Introduce the reduced cell.','Alternate the tonic cell and its answer.','Expose linked notes between kick entries.','Omit the last detached answer to prepare the return.','Bring back the full cell with a high response.','Leave the bass line out for the mix-out.'];
+ for(const [k,sec] of song.sections.entries()){
+  const ns=sec.notes;
+  ns[1]=[];ns[2]=k===5?[]:acidLine(song,phrase,cell,pitch,k,lock);
+  if(k===5){
+   if(r){
+    // The earlier template can already be empty. Follow the final kick,
+    // leaving room before the next attack and the pattern boundary.
+    ns[1]=ns[0].flatMap((kick,i,kicks)=>{
+     const step=kick.step+r.onset;
+     const len=Math.min(r.gate,(kicks[i+1]?.step??song.steps)-step-.15);
+     return len>0?[{step,pitches:[r.sourcePitch],vel:r.velocity-4*(i%2),len,micro:0}]:[];
+    });
+   }else if(!designed||overrides[1]){
+    ns[1]=fallback.length?fallback:ns[0].filter(n=>n.step+1<song.steps).map(n=>({
+     step:n.step+1,pitches:[60],vel:90,len:Math.min(2.5,song.steps-n.step-1.15),micro:0
+    }));
+   }
+  }
+  if(song.transitionDesign){
+   acidDrums(sec,k,song.steps);
+   sec.transitionNote=directions[k];
+  }
+  for(const i of [7,8,10])ns[i]=ns[i].filter((n,j)=>j%4===0&&!ns[2].some(a=>a.step===n.step));
+  sec.tracks=ns.flatMap((a,i)=>a.length?[i]:[]);
+ }
+ if(song.transitionDesign){
+  song.transitionDesign.hookRole=song.tracks[2].name;
+  song.transitionDesign.sharedFX=!!r&&song.sections[5].notes[1].length>0;
+  song.transitionDesign.why='The bass cell leads through Peak. Linked notes stay together while detached answers, hat accents and rests change. Pattern cues repeat on each loop.';
+ }
+ song.acidStudy={mask:phrase.mask,cell,accents:phrase.mask.map((_,j)=>phrase.acc.includes(j)),why:'Tonic cell with octave and fifth answers. Overlapping gates request connected notes. Glide depends on the assigned sound.'};
+}
 function special(song,{designed=false,overrides={}}={}){
  const acid=song.genre==='Acid Techno',broken=['Breakbeat Techno','Electro-Techno'].includes(song.genre),expanded=!!P[song.genre]&&["Acid Techno","Ambient Techno","Bleep Techno","Breakbeat Techno","Deep Techno","Electro-Techno","Hardgroove","Schranz","Tribal Techno","Dark Techno","Peak Time Techno","Progressive Techno","Ethereal Techno"].includes(song.genre);if(!expanded)return song;
  const clone=x=>JSON.parse(JSON.stringify(x));let seed=(song.seed^0xacc1d303)>>>0;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),pick=a=>a[Math.floor(rand()*a.length)];
@@ -62,22 +149,8 @@ function special(song,{designed=false,overrides={}}={}){
  {mask:[0,1,3,6,7,9,10,12,14],cell:[0,12,0,0,7,0,3,0,12],acc:[0,4,6],slides:[0,3,5]},
  {mask:[1,2,4,5,7,8,11,12,13,15],cell:[0,7,0,12,0,0,0,3,0,12],acc:[1,4,8],slides:[0,2,6]},
  {mask:[0,3,4,6,9,10,11,13,15],cell:[0,0,12,0,3,0,7,0,0],acc:[0,4,7],slides:[1,4,5]}];
- const phrase=pick(patterns),mask=phrase.mask,cell=phrase.cell.slice(),accents=mask.map((_,j)=>phrase.acc.includes(j));if(rand()<.5)for(let j=0;j<cell.length;j++)if(cell[j]===3)cell[j]=(song.harmonyScale?.notes||F.genres[song.genre].scale)[1];
- let notes=[];for(let b=0;b<song.bars;b++)for(let j=0;j<mask.length;j++){
-  const step=b*16+mask[j],slide=phrase.slides.includes(j)&&mask[j+1]===mask[j]+1&&cell[j]!==cell[j+1];
-  const len=Math.min(slide?1.375:.5,song.steps-step-.15);notes.push({step,pitches:[pitch+cell[j]],vel:accents[j]?119:76,len,micro:0});
- }
- for(let k=0;k<6;k++){
-  const sec=song.sections[k];if(k===5){sec.notes[2]=[];if(!sec.notes[1].length)sec.notes[1]=template(1);}
-  else{sec.notes[1]=[];sec.notes[2]=clone(notes);if(k===0||k===2)sec.notes[2]=sec.notes[2].filter((n,j)=>j%4!==2||n.len>1||sec.notes[2][j-1]?.len>1);
-   for(const n of sec.notes[2]){if(n.len>1&&!sec.notes[2].some(m=>m.step===n.step+1))n.len=.5;if(designed&&!overrides[2]&&song.tracks[2].melodicDesign?.filterLock){const base=song.tracks[2].presetBytes[28+74*2];n.cutoffLock=Math.max(18,Math.min(105,base+[-8,0,-5,12,22,0][k]+(n.vel>100?15:-3)+Math.round(n.step/song.steps*8)));}}
-  }
-  // Keep the acid voice out in front. Thin competing pitched voices without
-  // dropping the rhythmic core. The main groove is acid + percussion.
-  for(const i of [7,8,10])sec.notes[i]=sec.notes[i].filter((n,j)=>j%4===0&&!sec.notes[2].some(a=>a.step===n.step));
-  sec.tracks=sec.notes.flatMap((n,i)=>n.length?[i]:[]);
- }
- song.acidStudy={mask,cell,accents,why:'Tonic-centered original acid cell with octave/fifth answers, rests, short half-step gates, selective 1.375-step overlaps and asymmetric accents. Generated Wavetone encodes mono legato, legato-only portamento and LP4; mapped cutoff locks track accents and open through the build. Existing/captured presets retain their own play and glide settings. Hardware behavior is not yet auditioned.'};
+ const phrase=pick(patterns),cell=phrase.cell.slice(),second=(song.harmonyScale?.notes||F.genres[song.genre].scale)[1];if(rand()<.5)for(let j=0;j<cell.length;j++)if(cell[j]===3)cell[j]=second;
+ acidSections(song,phrase,cell,pitch,designed,overrides);
  }else if(broken){const bass=template(2);const grid=song.genre==='Electro-Techno'?pick([[0,3,8,11],[0,6,8,14],[0,2,8,11]]):pick([[0,6,10],[0,3,10,14],[0,7,11]]);for(const sec of song.sections){if(!sec.notes[0].length)continue;sec.notes[1]=[];const hits=sec.notes[0];const kick=hits[0];if(bass.length&&['Groove','Build','Peak'].includes(sec.name))sec.notes[2]=clone(bass);const nn=[];for(let b=0;b<song.bars;b++)for(const x of grid){if(sec.name==='Breakdown'&&x!==0)continue;nn.push({...kick,step:b*16+x,pitches:kick.pitches.slice(),len:.85});}sec.notes[0]=nn;sec.tracks=sec.notes.flatMap((n,i)=>n.length?[i]:[]);}}
  else if(['Ambient Techno','Ethereal Techno','Deep Techno'].includes(song.genre)){const pad=template(9),drone=template(11);for(let k=0;k<6;k++){const sec=song.sections[k];if(k<5){if(pad.length)sec.notes[9]=clone(pad);if(k===2&&drone.length)sec.notes[11]=clone(drone);}if(song.genre==='Ambient Techno'){for(const i of [3,4,5,6,12,15])sec.notes[i]=sec.notes[i].filter((n,j)=>j%2===0);if(k===2)sec.notes[0]=[];}sec.tracks=sec.notes.flatMap((n,i)=>n.length?[i]:[]);}}
  else if(['Hardgroove','Tribal Techno','Schranz'].includes(song.genre)){const perc=template(6),extra=template(15);for(let k=0;k<6;k++){const sec=song.sections[k];if([1,3,4].includes(k)){sec.notes[6]=clone(perc);sec.notes[15]=clone(extra);for(const i of [6,15])sec.notes[i].forEach((n,j)=>n.vel=j%3===0?105:72);}sec.tracks=sec.notes.flatMap((n,i)=>n.length?[i]:[]);}}

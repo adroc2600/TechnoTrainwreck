@@ -40,11 +40,43 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
    if(Number.isInteger(oldLevels?.[i])&&newLevels)newLevels[i]=oldLevels[i];
    for(let k=0;k<next.sections.length;k++)if(next.sections[k].notes&&current.sections[k].notes)next.sections[k].notes[i]=structuredClone(current.sections[k].notes[i]);
  }
+ // A retained T09 may be a library sound. Never apply a fresh generated
+ // rumble recipe to that source or a substituted patch to a retained tail.
+ if(next.genre==='Acid Techno'){
+   if(kept.has(8)&&next.designMethod==='native-seeded'){
+     if(current.rumbleDesign)next.rumbleDesign=structuredClone(current.rumbleDesign);
+     else delete next.rumbleDesign;
+   }
+   const tail=next.sections.some(sec=>sec.notes[8].length);
+   if(!tail)delete next.rumbleDesign;
+   if(next.transitionDesign)next.transitionDesign.sharedFX=!!next.rumbleDesign;
+   if(tail&&!kept.has(8)&&next.designMethod==='native-seeded'&&next.tracks[8].presetSelection?.rumbleSubstitute)
+     throw Error('No compatible T09 source for the retained Acid sequence. Keep T09 or select a manual override.');
+ }
  if(kept.size)next.keptSoundTracks=[...kept].sort((a,b)=>a-b);
  const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);
  H.performance(next,{designed:next.designMethod==='native-seeded',overrides:Object.fromEntries(next.tracks.flatMap((t,i)=>t.presetSelection?.reason==='Manual role override'?[[i,true]]:[])),keep:[...kept]});
  next.soundSourceSwap=true;
  return next;
+}
+// Editing one Acid role must not implicitly reroll any unchecked neighbors.
+// Reuse assignment, override and automation guards, then take just this role.
+function replaceAcidTrack(current,assign,i){
+ if(current.genre!=='Acid Techno'||!Number.isInteger(i)||i<0||i>=16)throw Error('Invalid Acid track selection');
+ const keep=current.tracks.flatMap((_,j)=>i===j?[]:[j]);
+ const changed=swap(current,assign,{keep,soundSeed:current.soundSeed});
+ const next=structuredClone(current);
+ next.tracks[i]=changed.tracks[i];
+ next.sections.forEach((sec,k)=>{sec.notes[i]=changed.sections[k].notes[i];});
+ if(next.presetSelection)next.presetSelection.tracks[i]=changed.tracks[i].presetSelection;
+ if(next.keptSoundTracks)next.keptSoundTracks=next.keptSoundTracks.filter(j=>j!==i);
+ if(i===8){
+   if(changed.rumbleDesign)next.rumbleDesign=changed.rumbleDesign;
+   else delete next.rumbleDesign;
+   if(next.transitionDesign)next.transitionDesign.sharedFX=!!next.rumbleDesign;
+ }
+ next.soundSourceSwap=true;
+ return {song:next,changed:!!differences(current,next).length};
 }
 // Reroll the palette independently of the composition. Try a few seeds if a
 // limited compatible library happens to select the exact same sound records.
@@ -75,5 +107,5 @@ function trackData(t){return JSON.stringify([t?.presetBytes||t?.recipe||null,voi
 function voiceData(t){const u=t?.voiceUnison;return u?[u.enabled,u.amount,u.spread,u.allocation||0]:null}
 function differences(before,after){return after.tracks.map((t,i)=>trackData(t)!==trackData(before?.tracks?.[i])?i:null).filter(i=>i!==null)}
 function patchId(t){let h=2166136261;for(const c of trackData(t))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16).padStart(8,'0')}
-root.ForgeSourceSwitch={swap,reroll,differences,timbreDifferences,patchId};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
+root.ForgeSourceSwitch={swap,replaceAcidTrack,reroll,differences,timbreDifferences,patchId};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
 })(typeof window!=='undefined'?window:globalThis);
