@@ -44,9 +44,46 @@ function cutoff(p){
   return Array.from({length:128},(_,i)=>new DataView(p.buffer).getUint16(q+2+2*i));
  return [];
 }
+// Acid listening follow-up. These are wire ranges, not measured loudness.
+function checkBacking(song,sec,k,p){
+ const dv=new DataView(p.buffer),control=(i,id)=>dv.getUint16(P+i*359+28+2*id)/256;
+ const mixer=N.readCompressor(p);
+ assert.equal(mixer.levels[0],91);
+ for(const [id,value] of [[49,3],[57,105],[87,0],[88,4],[96,100],[97,0],[98,1],[92,0],[93,0],[94,0]])assert.equal(control(0,id),value);
+ assert(control(0,56)>=61&&control(0,56)<=79);
+ assert(control(0,89)>=52&&control(0,89)<=66);
+ assert(control(0,104)<=16);
+ const occupied=new Set([0,7,8].flatMap(i=>sec.notes[i].map(n=>n.step)));
+ for(let i=9;i<16;i++){
+  const events=sec.notes[i];
+  assert.equal(mixer.levels[i],events.length?song.mixLevels[i]:0);
+  assert.deepEqual([...p.slice(P+i*359,P+(i+1)*359)],song.tracks[i].presetBytes);
+  assert.equal(records(p,i).length,events.reduce((n,e)=>n+e.pitches.length,0));
+  assert(control(i,83)>=30&&control(i,104)<=30);
+  if([9,10,14].includes(i))assert(control(i,104)>=22);
+  for(const n of events){
+   assert(!occupied.has(n.step),'layered upper attack at '+n.step);
+   occupied.add(n.step);
+   assert(n.pitches.every(x=>H.isIn(x,song)));
+   if(i===9){assert.equal(n.pitches.length,2);assert.equal(n.pitches[1]-n.pitches[0],7);}
+   if([9,10,14].includes(i))assert(n.len<=.625);
+   if(!song.complexity)assert.equal(n.cutoffLock,undefined);
+  }
+ }
+ assert(!sec.notes[11].length||!sec.notes[13].length);
+ if(k===1||k===4)assert(sec.notes[9].length);
+ if(k===1)assert(sec.notes[14].length);
+ if(k===2)assert(sec.notes[10].length);
+ assert.equal(sec.notes[15].length,k===3?1:0);
+ if(k===3){
+  assert.equal(p[P+15*359+244],1);
+  assert.equal(control(15,38),0);assert.equal(control(15,44),0);assert(control(15,51)>0);
+ }
+}
 function checkFrame(song,k){
  const sec=song.sections[k],ns=sec.notes[7],tail=sec.notes[8],p=encode(song,k);
  const dv=new DataView(p.buffer),sc=N.readCompressor(p);
+ checkBacking(song,sec,k,p);
  const word=(track,id)=>dv.getUint16(P+track*359+28+2*id)/256;
  assert.equal(sc.source,2);assert.deepEqual(sc.tracks,song.sidechain.tracks);
  for(const key of ['threshold','attack','release','ratio','mix','makeup'])assert.equal(sc[key],song.sidechain[key]);
@@ -249,5 +286,58 @@ assert(!writtenGuide.includes('Held chord trigs feed the native T13 arpeggiator'
 const stale=structuredClone(base);stale.tracks[7].acidVoice.wave='stale';stale.tracks[7].presetBytes[324]=0;
 const changed=R.make(stale);
 assert(!changed.includes('stale')&&!changed.includes('Legato only · glide'));
+// Overheated or effectively silent seed levels must not survive the generated kick.
+for(const input of [0,127]){
+ const hot=structuredClone(lib);
+ const src=hot.find(x=>x.name==='BD SINE 2'&&x.machine==='FM Drum');
+ for(const id of [29,30,31,38,44,48,49,54,56,57,86,87,88,89,90,91,93,94,96,97,104])src.bytes[28+2*id]=input;
+ const s=design(29,75,4,hot),t=s.tracks[0],w=id=>t.presetBytes[28+2*id];
+ checkBacking(s,s.sections[1],1,encode(s,1));
+ assert(w(38)<=14&&w(44)<=36&&w(48)<=26&&w(54)<=12);
+ assert.equal(w(29),64);assert.equal(src.bytes[28+2*96],input);
+ const over=design(29,75,4,hot,{0:B.recordKey(src)});
+ assert.deepEqual(over.tracks[0].presetBytes,src.bytes);
+ assert.equal(over.mixLevels[0],103);
+ const manualReply=hot.find(p=>p.name==='LEAD'&&p.machine==='Wavetone');
+ const kept=design(29,75,4,hot,{10:B.recordKey(manualReply)});
+ assert.deepEqual(kept.tracks[10].presetBytes,manualReply.bytes);
+ assert(!kept.sections.some(sec=>sec.notes[10].some(n=>n.cutoffLock!==undefined)));
+}
+const protectedKit=structuredClone(lib);
+const hotKick=protectedKit.find(x=>x.name==='BD SINE 2'&&x.machine==='FM Drum');
+hotKick.bytes[28+96*2]=hotKick.bytes[29+96*2]=255;
+const limited=design(29,75,4,protectedKit);
+assert.equal(limited.mixLevels[0],79);
+assert.deepEqual(limited.tracks[0].presetBytes.slice(220,222),[255,255]);
+assert(R.make(limited).includes('protected controls retain their source values'));
+const toneOnly=lib.filter(x=>x.name!=='BD SINE 2'||x.machine==='FM Tone');
+const fallback=design(29,75,4,toneOnly);
+assert.equal(fallback.tracks[0].machine,'FM Tone');
+assert.equal(fallback.tracks[0].presetBytes[28+96*2],100);
+assert.deepEqual(fallback.tracks[0].presetBytes.slice(28+2*33,28+2*58),toneOnly[0].bytes.slice(28+2*33,28+2*58));
+const C=require('./composition'),original=structuredClone(base),comparison=C.acidComparison(base);
+assert.deepEqual(base,original);
+assert.deepEqual(comparison.acidComparison.levels,[0,25,50,75,100,0]);
+const compareLocks=new Set();
+for(const [k,sec] of comparison.sections.entries()){
+ const p=encode(comparison,k),events=records(p,7);
+ assert.equal(N.nameOf(p),'TTW ACID '+sec.name);
+ assert.equal(N.readCompressor(p).levels[8],0);
+ assert.deepEqual(sec.notes[7].map(n=>[n.step,n.pitches,n.len]),base.sections[1].notes[7].map(n=>[n.step,n.pitches,n.len]));
+ assert.deepEqual(events.map(n=>n[2]),sec.notes[7].map(n=>n.vel));
+ compareLocks.add(cutoff(p).join());
+ for(let i=0;i<16;i++){
+  if(i!==7)assert.deepEqual(sec.notes[i],base.sections[1].notes[i]);
+  assert.deepEqual([...p.slice(P+i*359,P+(i+1)*359)],base.tracks[i].presetBytes);
+ }
+}
+assert.equal(compareLocks.size,5);
+assert.deepEqual(comparison.sections[0].notes,comparison.sections[5].notes);
+assert(R.make(comparison).includes('Groove comparison'));
+assert.throws(()=>C.acidComparison(comparison));
+assert.throws(()=>C.acidComparison(override));
+const gridEdit=structuredClone(base);
+gridEdit.sections[1].notes[7][0].vel--;
+assert.throws(()=>C.acidComparison(gridEdit),/Groove bass/);
 assert.equal(JSON.stringify(lib),snapshot);
 console.log({songs,depths:levels,seeds:seeds.length,native,frames,linkedPairs:lines,formats:[3,4],boundarySongs:30});

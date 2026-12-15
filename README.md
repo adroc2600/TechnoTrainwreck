@@ -1,5 +1,15 @@
 ## 1.0.8 — Acid Techno listening build
 
+The latest generated arrangement uses a shorter, quieter kick and more drive on the supporting parts. Listen for T15 metal strikes between the bass notes, T10 fifth stabs, T11 answers and a filtered rise into Peak. A new composition is required to hear the new arrangement. Existing song files keep their written notes.
+
+**Compare modulation on one Groove**
+
+1. Generate Acid Techno from native sound templates with an unedited T08 Wavetone. Save the original song JSON first so you can return to it.
+2. Click **Save T08 comparison JSON**. The download leaves your song unchanged and sends nothing to the device. Keep the file private because it includes preset data.
+3. Open the download with **Load song JSON**. The six patterns repeat Groove at 0%, 25%, 50%, 75%, 100% and 0%. Compare patterns 01 and 05 first. Use 06 to check the return to the starting depth.
+
+Each slot uses the same patch and filter envelope. T08 velocity and cutoff locks change. The comparison uses the base kit effects because it omits the Outro. Normal generation also changes filter envelope amount and decay. Temporary mutes are excluded from saved songs.
+
 Generate a new **Acid Techno** song in generated sound mode. A compatible Wavetone source gives T08 a resonant bass phrase with alternating replies, linked gates and a changing filter contour. At 0% modulation, velocity and two brightness levels still articulate the rhythm. Increase complexity for a wider sweep and shorter, stronger filter envelope. Mono legato and legato-only glide are programmed on this generated voice. Their audible behavior still needs a Digitone II check.
 
 Listen for the kick-following **T09 rumble in the Outro**. T08 rests there. The automatic tail needs a suitable low FM Drum source. Muting T09 or deleting its last trig removes the automatic tail effect settings. T13 may play a native arpeggio from held chord inputs at 50% complexity or above. The guide lists the actual inputs, preset modes, mixer levels and routing for the current song.

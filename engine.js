@@ -29,6 +29,12 @@ function compose(song,{designed=false,overrides={}}={}){
  delete song.arpInputTrack;delete song.arpPlan;
  for(const i of tonal){const track=song.tracks[i];const notes=song.sections.flatMap(s=>s.notes[i]);if(!notes.length)continue;
   if(song.genre==='Acid Techno'&&i===7)continue; // dedicated accent/slide phrase stays intact
+  if(song.genre==='Acid Techno'&&song.acidStudy?.metalAnswers&&i===9){
+   // The short fifth is voiced against T08. Adding thirds or inverting
+   // this answer changes the register and chord density of the riff.
+   chords[i]={shape:'fifth',inversion:0,why:shapes.fifth.why};
+   continue;
+  }
   // Quantize written pitches, not percussion or intentional pitch/spectral modulation.
   // Chord-labeled library sounds may already contain internal intervals; do not expand single notes.
   const multi=notes.some(n=>n.pitches.length>1),shape=multi?pick(r,shapePool(song.genre)):null,inversion=shape&&r()<.35?1:0;

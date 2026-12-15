@@ -49,6 +49,13 @@ function variation(song,p,r,pick){
 }
 function chordNotes(degree,root,voicing,inversion){let notes=voicing.map(d=>degree(root+d,4)).sort((a,b)=>a-b);for(let i=0;i<Math.min(inversion||0,notes.length-1);i++){notes.push(notes.shift()+12);notes.sort((a,b)=>a-b);}while(Math.max(...notes)>74)notes=notes.map(n=>n-12);while(Math.min(...notes)<48)notes=notes.map(n=>n+12);return [...new Set(notes)].sort((a,b)=>a-b);}
 const clone=x=>JSON.parse(JSON.stringify(x));
+// Original rooted phrases: mostly tonic with a short octave/fifth answer,
+// explicit rests and non-uniform accents. Keep pitch movement intelligible.
+const acidPatterns=[
+{mask:[0,2,3,5,6,8,10,11,14,15],cell:[0,0,12,0,0,0,7,0,3,0],acc:[0,3,7],slides:[1,6,8]},
+{mask:[0,1,3,6,7,9,10,12,14],cell:[0,12,0,0,7,0,3,0,12],acc:[0,4,6],slides:[0,3,5]},
+{mask:[1,2,4,5,7,8,11,12,13,15],cell:[0,7,0,12,0,0,0,3,0,12],acc:[1,4,8],slides:[0,2,6]},
+{mask:[0,3,4,6,9,10,11,13,15],cell:[0,0,12,0,3,0,7,0,0],acc:[0,4,7],slides:[1,4,5]}];
 // Canonical roles here. Relayout moves bass to T08 and tail to T09.
 function acidLine(song,phrase,cell,pitch,k,lock){
  const {mask,acc,slides}=phrase, notes=[], depth=song.complexity/100;
@@ -99,6 +106,67 @@ function acidDrums(sec,k,steps){
  }
  if(k===4)for(const n of sec.notes[6])if(n.step%16>=12)n.vel=Math.min(115,n.vel+12);
 }
+// One repeated metal accent, with its longer answers in the remaining
+// spaces. These are canonical role indices until the physical relayout.
+function acidBacking(song,sec,k,pitch,overrides){
+ const ns=sec.notes,v=song.composition.variation,upper=pitch+12;
+ const arp=(k===3||k===4)&&ns[10].length>0;
+ const busy=new Set([...ns[0],...ns[1],...ns[2]].map(n=>n.step));
+ for(const i of [7,8,9,10,11,13,14])ns[i]=[];
+ const push=(i,step,pitches,vel,len,lift=0)=>{
+  const n={step,pitches,vel,len,micro:0},t=song.tracks[i];
+  if(!overrides[i]&&t.melodicDesign?.filterLock&&song.complexity>0&&lift){
+   const base=t.presetBytes[28+74*2];
+   n.cutoffLock=Math.max(26,Math.min(92,base+Math.round(lift*song.complexity/100)));
+  }
+  ns[i].push(n);busy.add(step);
+ };
+ for(let bar=0;bar<song.bars;bar++){
+  const start=16*bar,last=bar===song.bars-1,answer=bar%2===1||song.bars===1;
+  const gaps=(lo,hi)=>Array.from({length:hi-lo},(_,j)=>start+lo+j).filter(s=>!busy.has(s)&&s%4!==0);
+  // A pair of written notes in one half-bar becomes one held chord if
+  // native arp is chosen. Keep that half-bar free of other upper parts.
+  const turn=arp&&bar===Math.max(0,song.bars-2);
+  if(turn){
+   const a=gaps(0,5)[0],b=gaps(5,8).at(-1);
+   if(a!==undefined&&b!==undefined){
+    push(10,a,[upper],66,.5,4);
+    push(10,b,[upper+7],56,.375,-3);
+   }
+  }
+  const early=gaps(0,8),late=gaps(8,16);
+  const pulse=early[v.peak%early.length],reply=late.at(-1);
+  if(k===2){
+   // Only one upper bed. A two-note call resolves as the kick returns.
+   if(bar%2===0){
+    const air=v.entry!==1;
+    push(air?9:11,early[0],[upper+7],air?53:49,air?4:6,-6);
+   }
+   push(8,late[0],[upper+7],75,.625,6);
+   if(answer&&reply!==late[0])push(8,reply,[upper],68,.5,-4);
+   continue;
+  }
+  if(!turn&&(k===1||k===3||k===4||k===0&&bar>=Math.floor(song.bars/2)||k===5&&bar<Math.floor(song.bars/2))){
+   const ramp=k===3?(bar+1)/song.bars:0;
+   push(13,pulse,[upper],k===0||k===5?51:Math.round(68+13*ramp),.375,k===3?Math.round(-8+25*ramp):k===4?9:-5);
+  }
+  if(k===1||k===4){
+   // The stab returns at the same offset in Peak. The intervening bars
+   // answer on the fifth or double the metallic pulse more quietly.
+   if(answer)push(7,reply,[upper,upper+7],k===4?81:69,.5,k===4?10:-4);
+   else if(k===4)push(8,reply,[upper+7],72,.5,7);
+   else if(v.style!=='Deep pocket')push(13,late[0],[upper+7],51,.3125,-11);
+  }else if(k===3){
+   if(last){
+    const rise=late[0];
+    push(14,rise,[upper+7],67,Math.min(4,start+15.5-rise),16);
+   }else{
+    push(13,late[0],[upper+7],60,.375,4);
+    if(bar>=Math.floor(song.bars/2)&&late.length>1)push(13,reply,[upper],71,.375,12);
+   }
+  }
+ }
+}
 function acidSections(song,phrase,cell,pitch,designed,overrides){
  const r=song.rumbleDesign?.kind==='native reverb-fed rumble'?song.rumbleDesign:null;
  const fallback=clone(song.sections.map(s=>s.notes[1]).sort((a,b)=>b.length-a.length)[0]);
@@ -127,6 +195,7 @@ function acidSections(song,phrase,cell,pitch,designed,overrides){
    sec.transitionNote=directions[k];
   }
   for(const i of [7,8,10])ns[i]=ns[i].filter((n,j)=>j%4===0&&!ns[2].some(a=>a.step===n.step));
+  if(designed)acidBacking(song,sec,k,pitch,overrides);
   sec.tracks=ns.flatMap((a,i)=>a.length?[i]:[]);
  }
  if(song.transitionDesign){
@@ -134,7 +203,7 @@ function acidSections(song,phrase,cell,pitch,designed,overrides){
   song.transitionDesign.sharedFX=!!r&&song.sections[5].notes[1].length>0;
   song.transitionDesign.why='The bass cell leads through Peak. Linked notes stay together while detached answers, hat accents and rests change. Pattern cues repeat on each loop.';
  }
- song.acidStudy={mask:phrase.mask,cell,accents:phrase.mask.map((_,j)=>phrase.acc.includes(j)),why:'Tonic cell with octave and fifth answers. Overlapping gates request connected notes. Glide depends on the assigned sound.'};
+ song.acidStudy={metalAnswers:designed,mask:phrase.mask,cell,accents:phrase.mask.map((_,j)=>phrase.acc.includes(j)),why:'Tonic cell with octave and fifth answers. Overlapping gates request connected notes. Glide depends on the assigned sound.'};
 }
 function special(song,{designed=false,overrides={}}={}){
  const acid=song.genre==='Acid Techno',broken=['Breakbeat Techno','Electro-Techno'].includes(song.genre),expanded=!!P[song.genre]&&["Acid Techno","Ambient Techno","Bleep Techno","Breakbeat Techno","Deep Techno","Electro-Techno","Hardgroove","Schranz","Tribal Techno","Dark Techno","Peak Time Techno","Progressive Techno","Ethereal Techno"].includes(song.genre);if(!expanded)return song;
@@ -142,14 +211,7 @@ function special(song,{designed=false,overrides={}}={}){
  const template=i=>clone(song.sections.map(s=>s.notes[i]).sort((a,b)=>b.length-a.length)[0]||[]);
  if(acid){
  const pc=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),pitch=43+((pc+5)%12);
- // Original rooted phrases: mostly tonic with a short octave/fifth answer,
- // explicit rests and non-uniform accents. Keep pitch movement intelligible.
- const patterns=[
- {mask:[0,2,3,5,6,8,10,11,14,15],cell:[0,0,12,0,0,0,7,0,3,0],acc:[0,3,7],slides:[1,6,8]},
- {mask:[0,1,3,6,7,9,10,12,14],cell:[0,12,0,0,7,0,3,0,12],acc:[0,4,6],slides:[0,3,5]},
- {mask:[1,2,4,5,7,8,11,12,13,15],cell:[0,7,0,12,0,0,0,3,0,12],acc:[1,4,8],slides:[0,2,6]},
- {mask:[0,3,4,6,9,10,11,13,15],cell:[0,0,12,0,3,0,7,0,0],acc:[0,4,7],slides:[1,4,5]}];
- const phrase=pick(patterns),cell=phrase.cell.slice(),second=(song.harmonyScale?.notes||F.genres[song.genre].scale)[1];if(rand()<.5)for(let j=0;j<cell.length;j++)if(cell[j]===3)cell[j]=second;
+ const phrase=pick(acidPatterns),cell=phrase.cell.slice(),second=(song.harmonyScale?.notes||F.genres[song.genre].scale)[1];if(rand()<.5)for(let j=0;j<cell.length;j++)if(cell[j]===3)cell[j]=second;
  acidSections(song,phrase,cell,pitch,designed,overrides);
  }else if(broken){const bass=template(2);const grid=song.genre==='Electro-Techno'?pick([[0,3,8,11],[0,6,8,14],[0,2,8,11]]):pick([[0,6,10],[0,3,10,14],[0,7,11]]);for(const sec of song.sections){if(!sec.notes[0].length)continue;sec.notes[1]=[];const hits=sec.notes[0];const kick=hits[0];if(bass.length&&['Groove','Build','Peak'].includes(sec.name))sec.notes[2]=clone(bass);const nn=[];for(let b=0;b<song.bars;b++)for(const x of grid){if(sec.name==='Breakdown'&&x!==0)continue;nn.push({...kick,step:b*16+x,pitches:kick.pitches.slice(),len:.85});}sec.notes[0]=nn;sec.tracks=sec.notes.flatMap((n,i)=>n.length?[i]:[]);}}
  else if(['Ambient Techno','Ethereal Techno','Deep Techno'].includes(song.genre)){const pad=template(9),drone=template(11);for(let k=0;k<6;k++){const sec=song.sections[k];if(k<5){if(pad.length)sec.notes[9]=clone(pad);if(k===2&&drone.length)sec.notes[11]=clone(drone);}if(song.genre==='Ambient Techno'){for(const i of [3,4,5,6,12,15])sec.notes[i]=sec.notes[i].filter((n,j)=>j%2===0);if(k===2)sec.notes[0]=[];}sec.tracks=sec.notes.flatMap((n,i)=>n.length?[i]:[]);}}
@@ -270,5 +332,58 @@ function genreArrangement(song,{designed=false,overrides={},captured=false}={}){
  return song;
 }
 
-root.ForgeComposition={apply,adaptPresets,profiles:P,chordNotes,special,clubProfiles,genreArrangement};if(typeof module!=='undefined')module.exports=root.ForgeComposition;
+// Reuse the saved Groove and the generator's articulation. All six patterns
+// share one patch, so this tests velocity and cutoff with a fixed envelope.
+function acidComparison(source){
+ if(source?.genre!=='Acid Techno'||source.trackLayout!==F.layoutId||source.version!==1||
+    source.designMethod!=='native-seeded'||source.soundSource!=='library'||!source.preservePresetSounds||
+    source.acidComparison||!source.transitionDesign||source.sections?.length!==6||source.tracks?.length!==16||
+    ![1,2,4,8].includes(source.bars)||source.steps!==source.bars*16)
+  throw Error('Generate a new Acid Techno song from native sound templates first.');
+ const D=root.ForgeTechnoDesign||(typeof require==='function'?require('./techno-design'):null);
+ const B=root.ForgeLibrary||(typeof require==='function'?require('./library'):null);
+ const t=source.tracks[7],b=t.presetBytes,groove=source.sections[1];
+ if(!t.acidVoice||!t.melodicDesign?.filterLock||!t.nativeDesign||t.keptSound||t.presetMigration||
+    t.machine!=='Wavetone'||t.presetSelection?.reason==='Manual role override'||!source.mixLevels?.[7]||
+    ![2,3].includes(t.presetVersion)||groove.name!=='Groove'||!groove.tracks.includes(7))
+  throw Error('Use a freshly generated T08 Wavetone from a matching native library.');
+ for(const tr of source.tracks){
+  const p=B.preset(tr.presetBytes,t.presetVersion);
+  if(tr.presetVersion!==p.version||tr.machine!==p.machine||tr.presetName!==p.name)throw Error('Preset metadata mismatch.');
+ }
+ const {env,decay}=D.acidContour(t.soundVariant,source.complexity);
+ const word=id=>b[28+2*id]*256+b[29+2*id];
+ if(!D.acidCompatible(b)||b[245]!==1||b[331]!==0||word(76)!==env*256||word(79)!==decay*256)
+  throw Error('The T08 sound differs from the generated Acid design.');
+ const {mask,cell}=source.acidStudy||{};
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const phrase=acidPatterns.find(p=>same(mask,p.mask));
+ const pc=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(source.root);
+ if(!phrase||pc<0||!(same(cell,phrase.cell)||same(cell,phrase.cell.map(x=>x===3?source.harmonyScale?.notes?.[1]:x))))
+  throw Error('Use an original Acid phrase to compare modulation.');
+ // acidLine expects canonical roles. Leave the source in the physical layout.
+ const spec={bars:source.bars,steps:source.steps,swing:source.swing,tracks:F.inverse.map(i=>source.tracks[i])};
+ const line=complexity=>acidLine({...spec,complexity},phrase,cell,43+(pc+5)%12,1,true);
+ if(!same(line(source.complexity),groove.notes[7]))
+  throw Error('The Groove bass or its locks have changed. Use an unedited Acid phrase.');
+ const song=structuredClone(source),levels=[0,25,50,75,100,0];
+ song.acidComparison={kind:'groove',levels,sourceComplexity:source.complexity};
+ song.sections=levels.map((c,k)=>{
+  const sec=structuredClone(groove);
+  sec.name=k===5?'REF 0':'MOD '+c;
+  sec.loops=1;
+  sec.notes[7]=line(c);
+  sec.transitionNote='T08 velocity and cutoff at '+c+'%. The filter envelope stays fixed.';
+  return sec;
+ });
+ song.tracks.forEach((tr,i)=>{tr.notes=structuredClone(song.sections[1].notes[i]);});
+ // The Outro is absent. Let the normal base kit settings apply in every slot.
+ delete song.rumbleDesign;
+ song.transitionDesign.sharedFX=false;
+ song.transitionDesign.why='Repeat Groove with increasing T08 movement. The last pattern repeats the first.';
+ if(song.productionStudy)song.productionStudy.goal=song.transitionDesign.why;
+ return song;
+}
+
+root.ForgeComposition={apply,acidComparison,acidLine,acidPatterns,adaptPresets,profiles:P,chordNotes,special,clubProfiles,genreArrangement};if(typeof module!=='undefined')module.exports=root.ForgeComposition;
 })(typeof window!=='undefined'?window:globalThis);

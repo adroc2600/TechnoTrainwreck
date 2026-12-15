@@ -26,6 +26,7 @@ with sync_playwright() as pw:
     page=b.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(pre+html,wait_until='load');page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#applySource').disabled")
     assert page.locator("#resetBeforeUpload").count()==0
+    assert page.locator('#saveAcidComparison').is_hidden()
     assert page.evaluate("song.designMethod==='native-seeded'")
     page.locator('#overridesDetails summary').click()
     kick=page.locator('#roleOverrides select').nth(0)
@@ -144,6 +145,21 @@ with sync_playwright() as pw:
     page.locator('#genre').select_option('Acid Techno')
     page.locator('#generate').click()
     page.wait_for_function("song.genre==='Acid Techno' && song.designMethod==='native-seeded'")
+    original_song=page.evaluate("JSON.stringify(song)")
+    with page.expect_download() as exported:
+        page.locator('#saveAcidComparison').click()
+    assert page.evaluate("JSON.stringify(song)")==original_song
+    assert exported.value.suggested_filename.endswith('-T08-comparison.json')
+    page.locator('#file').set_input_files({'name':'comparison.json','mimeType':'application/json','buffer':Path(exported.value.path()).read_bytes()})
+    page.wait_for_function("song.acidComparison?.kind==='groove'")
+    assert page.locator('#saveAcidComparison').is_hidden()
+    assert page.evaluate('song.sections.map(s=>s.name)')==['MOD 0','MOD 25','MOD 50','MOD 75','MOD 100','REF 0']
+    assert page.evaluate("ForgeReport.make(song).includes('Groove comparison')")
+    assert page.evaluate("mock.reads.length===0 && mock.writes===0")
+    page.locator('#file').set_input_files({'name':'original.json','mimeType':'application/json','buffer':original_song.encode()})
+    page.wait_for_function("!song.acidComparison")
+    assert page.evaluate("JSON.stringify(song)")==original_song
+    print('PASS: Acid comparison download, reload and return to original song with zero device activity',flush=True)
     page.locator('#overridesDetails summary').click()
     for track, name in [(0, 'PERC · FM Drum'), (8, 'BD SINE 2 · FM Drum'), (7, 'BASS · FM Tone')]:
         page.evaluate('window.beforeEdit=structuredClone(song)')
