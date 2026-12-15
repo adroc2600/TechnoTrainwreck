@@ -1,1 +1,60 @@
-(function(root){'use strict';function render(song){const host=document.getElementById('recipeList');if(!host||!song)return;const open=new Set([...host.querySelectorAll('details[open]')].map(d=>d.dataset.track));host.replaceChildren();const el=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};song.tracks.forEach((t,i)=>{const d=el('details',null,'recipeCard');d.dataset.track=i;d.open=open.has(String(i));let title=`T${String(i+1).padStart(2,'0')} · ${t.name||root.Forge.layout[i][0]} · ${t.machine}${t.presetName?' · '+t.presetName:''}`;d.append(el('summary',title));const captured=song.soundSource==='captured', original=song.soundSource==='procedural';const level=captured?song.capturedMix?.levels[i]:song.mixLevels?.[i];d.append(el('p',`${original?'Generated native recipe':t.nativeDesign?'Generated native-seeded recipe':t.presetBytes?'Existing sound: preserved native record':'Awaiting sound assignment'} · Mixer level ${level??'inherited'} / 127 · ${song.sections.map((s,k)=>`${s.name}: ${root.Forge.sectionNotes(song,i,k).length}`).join(' · ')}`,'sub'));if(t.nativeArp)d.append(el('p',`ARP ${t.nativeArp.mode} · ${t.nativeArp.speed} · N.LEN ${t.nativeArp.noteLength} · RANGE ${t.nativeArp.range}. ${t.nativeArp.why}`));if(t.voiceUnison?.enabled)d.append(el('p',`Unison: ${t.voiceUnison.amount} voices · SPREAD ${t.voiceUnison.spread}. ${t.voiceUnison.why}`));if(t.nativeDesign){d.append(el('p','Source: '+t.nativeDesign.seed+' — '+t.nativeDesign.why));for(const c of t.nativeDesign.changes)d.append(el('p',c.name+': '+(c.before/256).toFixed(2)+' → '+(c.after/256).toFixed(2)+' (native units)','sub'));}if(t.patchIntent&&original)d.append(el('p',t.patchIntent));if(!original&&t.presetSelection)d.append(el('p',t.presetSelection.reason));let rows=[];if(original&&t.recipe){const names=new Map(root.ForgeSynth.describe(t).map(x=>[x.id,x.name]));rows=Object.entries(t.recipe.params).map(([id,value])=>({id,name:names.get(+id)||'Unmapped native field',value:value*256}));}else if(t.presetBytes){rows=root.ForgeSynth.describePreset(t);d.append(el('p',`Destination preset version ${t.presetVersion??'unknown'}. Raw words include unmapped fields. Parameter labels are community mappings, not calibrated panel units.`,'sub'));}if(rows.length){const tab=el('table',null,'recipeTable');let head=el('tr');['ID','Parameter','Raw high byte','Native word (decimal)'].forEach(x=>head.append(el('th',x)));tab.append(head);for(const r of rows){let tr=el('tr');[r.id,r.name,r.value>>8,r.value].forEach(x=>tr.append(el('td',String(x))));tab.append(tr);}d.append(tab);}host.append(d);});}root.ForgeRecipeUI={render};})(window);
+(function(root){
+'use strict';
+const dev=()=>location.pathname.endsWith('/index_dev.html');
+function el(tag,text,cls){
+ const n=document.createElement(tag);
+ if(text!=null)n.textContent=text;
+ if(cls)n.className=cls;
+ return n;
+}
+function render(song,muted=[]){
+ const host=document.getElementById('recipeList');
+ if(!host||!song)return;
+ const open=new Set([...host.querySelectorAll('details[open]')].map(d=>d.dataset.track));
+ host.replaceChildren();
+ const state=root.SongState, controls=root.StudyControls;
+ const active=song.sections.map((_,k)=>root.ForgeNative.activeTracks(song,k,muted));
+ const study=root.StyleRules.validate(song,{muted});
+ const panel=document.getElementById('nativeRecipes');
+ let review=document.getElementById('listeningChecks');
+ if(panel&&!review){
+  review=el('details');review.id='listeningChecks';panel.insertBefore(review,host);
+ }
+ if(review){
+  review.replaceChildren(el('summary','Listening checks · '+(study.issues.length?study.issues.length+' to review':'overview')));
+  for(const text of [...study.issues.map(i=>i.message),...study.observations])review.append(el('p',text,'sub'));
+ }
+ song.tracks.forEach((t,i)=>{
+  const d=el('details',null,'recipeCard');d.dataset.track=i;d.open=open.has(String(i));
+  const events=song.sections.map((sec,k)=>active[k].has(i)?root.Forge.sectionNotes(song,i,k):[]);
+  const used=events.some(x=>x.length);
+  const title='T'+String(i+1).padStart(2,'0')+' · '+(t.name||root.Forge.layout[i][0])+' · '+t.machine+(t.presetName?' · '+t.presetName:'');
+  d.append(el('summary',title+(used?'':muted.includes(i)?' · Muted':' · Unused')));
+  const level=song.soundSource==='captured'?song.capturedMix?.levels[i]:song.mixLevels?.[i];
+  const source=t.keptSound?'Kept sound':t.recipe?'Generated recipe':t.nativeDesign?'Native design':t.presetBytes?'Retained preset':'Awaiting sound assignment';
+  d.append(el('p',source+' · Active mixer level '+(used?level??'inherited':0)+' · '+song.sections.map((s,k)=>s.name+' '+events[k].length).join(' · '),'sub'));
+  const arp=state.arp(t,events.flat(),i===12&&!!song.arpPlan);
+  if(i===12||arp.enabled)d.append(el('p',[arp.type,arp.mode,arp.speed,arp.noteLength&&'Gate '+arp.noteLength].filter(Boolean).join(' · ')));
+  if(t.voiceUnison?.enabled)d.append(el('p','Unison · '+t.voiceUnison.amount+' voices · SPREAD '+t.voiceUnison.spread));
+  if(t.nativeDesign)d.append(el('p',t.nativeDesign.seed+' · '+t.nativeDesign.why));
+  if(t.patchIntent&&t.recipe)d.append(el('p',t.patchIntent));
+  if(!t.recipe&&t.presetSelection)d.append(el('p',t.presetSelection.reason));
+  const diagnostic=dev();
+  const fields=diagnostic&&t.presetBytes?root.ForgeSynth.describePreset(t):state.parameters(t);
+  if(fields.length){
+   const tab=el('table',null,'recipeTable');
+   const add=(tag,values)=>{const row=el('tr');for(const v of values)row.append(el(tag,v));tab.append(row);};
+   if(diagnostic&&t.presetBytes){
+    add('th',['ID','Parameter','Raw high byte','Native word (decimal)']);
+    for(const r of fields)add('td',[r.id,r.name,r.value>>8,r.value]);
+   }else{
+    add('th',['Page','Parameter','Native units','Origin']);
+    for(const r of fields)add('td',[controls.page(r.id),r.name,r.value,r.changed?'Edited from '+(r.before??'unknown'):r.generated?'Recipe':'Retained']);
+   }
+   d.append(tab);
+  }
+  host.append(d);
+ });
+}
+root.ForgeRecipeUI={render};
+})(window);

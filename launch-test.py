@@ -17,7 +17,7 @@ def serve(route):
         return
     name = unquote(urlparse(url).path.split('/TechnoTrainwreck/', 1)[1]) or 'index.html'
     asset = ROOT / name
-    if asset.parent != ROOT or not asset.is_file():
+    if asset.parent not in (ROOT, ROOT / "Resources") or not asset.is_file():
         route.fulfill(status=404, body='Not found')
         return
     route.fulfill(status=200, body=asset.read_bytes(), content_type=mimetypes.guess_type(name)[0] or 'application/octet-stream')
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
             else:
                 page.goto(SITE+entry if hosted else (ROOT/entry).as_uri(), wait_until='load')
             page.wait_for_function("document.querySelector('#autoScanState').textContent.includes('Simulated MIDI permission denied') && !document.querySelector('#generate').disabled")
-            assert '1.0' in page.title()
+            assert '1.1.0' in page.title()
             assert page.evaluate('song.tracks.length') == 16
             assert page.evaluate('song.sections.length') == 6
             assert not page.locator('#nativeAuto').is_enabled()

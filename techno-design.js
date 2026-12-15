@@ -342,7 +342,7 @@ function detroitVoice(i,m,v){
 // Only existing named common and machine controls are used here. A patch
 // remains fixed across modulation depths. The sequencer supplies motion.
 function profileVoice(song,i,m,v,hook,tone){
- const genre=song.genre,shape=contours[genre],bass=i===2,main=i===hook,bed=i===9||i===11,noise=i===14;
+ const genre=song.genre,shape=(root.StyleRules||(typeof require==='function'?require('./style-rules'):null))?.contour(song,contours[genre])??contours[genre],bass=i===2,main=i===hook,bed=i===9||i===11,noise=i===14;
  const [bw,cw,lw,cut,res,env,drive,wet]=tone;
  const simple=bass&&bw===0,bleep=main&&genre==='Bleep Techno',organ=main&&genre==='Classic Techno';
  const short=i===10||i===13,chord=i===7,background=bed&&!main;
@@ -557,16 +557,16 @@ function linkedArrangement(song,overrides,designed){const old=song.sections.map(
 }
 function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[song.genre],hard=/Hard|Industrial/.test(song.genre),dub=song.genre==='Dub Techno',minimal=song.genre==='Minimal Techno';let r=((song.soundSeed??song.seed)^0x3ab71c2d)>>>0;const rng=()=>((r=(Math.imul(r,1664525)+1013904223)>>>0)/4294967296);
  const C=root.ForgeComposition||(typeof require==='function'?require('./composition'):null);
- const shape=contours[song.genre];
+ const shape=(root.StyleRules||(typeof require==='function'?require('./style-rules'):null))?.contour(song,contours[song.genre])??contours[song.genre];
  const t=song.tracks, seeds=t.map(x=>({...x,presetBytes:x.presetBytes.slice()})); // called in canonical space
  song.designMethod=designed?'native-seeded':'preserved-techno';song.designVersion=4;delete song.transitionDesign;song.productionStudy.goal=p.why+' '+song.productionStudy.goal;
  // Preserve exact seed in memory only as metadata; never modify library source.
  function edit(i,ops,why,base=t[i]){const target=t[i],b=Array.from(base.presetBytes),changes=[],protectedIds=[];const set=(id,value,relative=false)=>{const old=get(b,id);if(old>0x7fff){if(song.genre!=='Acid Techno')protectedIds.push(id);return;}const word=relative?clamp(old+value*256,0,0x7fff):clamp(value)*256;if(old===word)return;b[28+id*2]=word>>8;b[29+id*2]=word&255;const existing=changes.find(c=>c.id===id);if(existing)existing.after=word;else changes.push({id,name:(pitched.includes(i)?machineLabels[target.machine]?.[id]||melodicLabels[id]:song.genre==='Detroit'?melodicLabels[id]:null)||labels[id]||'Mapped control '+id,before:old,after:word});};ops(set,b);target.presetBytes=b;target.machine=base.machine;target.presetVersion=base.presetVersion;target.presetName=base.presetName;target.nativeDesign={seed:base.presetName,changes:changes.filter(c=>c.before!==c.after),why};
-  if(song.genre!=='Acid Techno'){
+  {
    // The same parameter number can mean something different on each machine.
    const S=root.ForgeSynth||(typeof require==='function'?require('./synth'):null);
    const fields=S.describePreset(target);
-   for(const c of target.nativeDesign.changes)if(c.id>=33&&c.id<=72){
+   for(const c of target.nativeDesign.changes)if((c.id>=33&&c.id<=72&&song.genre!=='Acid Techno')||/^Mapped control /.test(c.name)){
     const field=fields[c.id];
     c.name=machineLabels[target.machine]?.[c.id]||(field.known?field.name:'Check source machine');
    }

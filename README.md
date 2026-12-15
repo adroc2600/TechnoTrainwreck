@@ -1,3 +1,31 @@
+# Techno Trainwreck 1.1.0
+
+**Every disaster is a learning opportunity.**
+
+Extract **TechnoTrainWreck.zip** with its complete folder structure. Keep the **Resources** folder beside the scripts. Open **index.html** in desktop Chrome or Edge. You can generate and study a draft offline. Leave automatic upload off while exploring. Native sounds need a compatible source and device operations require your consent. See [the hardware warning](#important-hardware-warning) before connecting.
+
+## New in 1.1.0
+
+Fresh compositions use 21 style profiles. Listen for quieter hat strikes against the foreground and stronger answers in the gaps. Some styles change the build ending, shorten supporting bass notes and trim upper percussion. At high tempos, selected native designs also shorten their drum and bass decays. Existing songs keep their written events. The app retains the established six-pattern, 16-track layout.
+
+Open **Listening checks** above the track recipes to see how the current arrangement lines up with the selected style. An intentional edit or mute can trigger a prompt. These checks cannot judge the sound of a preset or the playback volume.
+
+### Choose a guide
+
+Select **Guide depth** and click **Export illustrated HTML guide**. This reads the current song and track mutes without generating a new song or initiating hardware activity. **Save HTML guide on generation** starts off. The full guide is the default depth when you request a guide.
+
+| Depth | Use |
+|---|---|
+| Quick Reference | Take a track list, important controls, six slots and effective mixer and effects values to the device. |
+| Detailed Production Guide | Compare rhythms, voicings, patch choices, arrangement, modulation, transitions and selected exercises. |
+| Full Educational Masterclass | Work through all 23 chapters with event-by-event notation, theory, diagrams, live practice and patch labs. |
+
+For Acid, start in chapter 7 and compare a short attack with a linked pair. Follow its cutoff values in chapters 12 and 14. For Detroit, follow T08 against T10. For Dub, trace the T10 send and the shared return separately. Open the technical details you need or choose **Expand all** before printing. A full guide can be long. The source links are optional reading. No online assets are needed to read the guide.
+
+The guide distinguishes the current composition, retained controls, a software-checked serialization and a verified upload snapshot. Unmapped settings require the original sound. Keep your matching JSON and backup private. Later hardware edits cannot be detected by a saved guide. The timeline is a manual performance plan. Upload still targets individual patterns.
+
+See [CHANGELOG.md](CHANGELOG.md) for this edition. Earlier release notes follow for context.
+
 ## 1.0.8 — Listening build for all 21 styles
 
 Generate a **new composition** to hear the changes. Loading a saved song preserves its notes, and replacing a sound keeps its rhythm. In the HTML guide, compare the Groove table with the pattern grid and the active mixer levels.
@@ -56,17 +84,17 @@ During a user-requested reroll or automatic-source switch, saved role overrides 
 
 Library selection now searches a wider set of role-appropriate candidates, prefers different synthesis data and favors FM Drum kick seeds in generated mode. Generated melodic voices use more distinct filter, envelope, modulation and drive settings. A bounded reroll search favors changing more actual parameter records. The status distinguishes changed records from changed sound-control data and identifies unchanged tracks. Limited libraries and deliberately constrained voices can still limit differences. Parameter differences are not an audio measurement. Native layout and upload verification are unchanged.
 
-# Techno Trainwreck 1.0.6 — Unison read-back hotfix
+## 1.0.6 — Unison read-back hotfix
 
 21 playable style profiles: the original eight plus Acid Techno, Ambient Techno, Bleep Techno, Breakbeat Techno, Deep Techno, Electro-Techno, Hardgroove, Schranz, Tribal Techno, Dark Techno, Peak Time Techno, Progressive Techno, Ethereal Techno. These profiles share reliable native synthesis mappings but differ in composition, groove, tone targets and educational context. Dark, Peak Time, Progressive and Ethereal are stylistic labels rather than strictly bounded genres; Berlin is a scene. Acid includes a dedicated foreground sequence and native-seeded resonance/envelope/filter-lock treatment; check the selected sound’s mono legato and portamento settings for glides. No hardware audition or TB-303 circuit emulation is claimed. See `GENRE-RESEARCH.md`.
 
-# TECHNO TRAINWRECK
+## About Techno Trainwreck
 
 **Every disaster is a learning opportunity.**
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.0.8 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.1.0 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -126,7 +154,7 @@ Normal uploads only replace the six destination pattern/kit slots. Project-wide 
 
 ## 0.99.1 — Genre primer in every HTML guide
 
-All eight genre profiles now have an opening educational chapter, covering context, defining rhythmic and tonal features, differences from related styles, listening references, a practical Digitone II exercise and common pitfalls. It distinguishes app-specific tempo ranges and intended sound design from historical genre conventions and actual measured sound. The existing song-specific design and mixer chapters remain. Documentation-only update; generator, native encoder and upload logic are unchanged.
+All 21 genre profiles have an opening educational chapter, covering context, defining rhythmic and tonal features, differences from related styles, listening references, a practical Digitone II exercise and common pitfalls. It distinguishes app-specific tempo ranges and intended sound design from historical genre conventions and actual measured sound. The existing song-specific design and mixer chapters remain. Documentation-only update; generator, native encoder and upload logic are unchanged.
 
 ## 0.99 — Kick and timbral variation
 
@@ -199,11 +227,11 @@ The instrument produces the actual audio. This is not a software synthesizer or 
 
 ## The educational HTML guide
 
-Every guide opens with the chosen style’s history, defining musical traits, listening references and production exercises. The Acid Techno guide also includes a dedicated accent, filter and glide laboratory.
+The full guide opens with the chosen style’s history, defining musical traits, listening references and production exercises. The Acid Techno guide also includes a dedicated accent, filter and glide laboratory.
 
 The guide is arguably the most useful part of the project. Export it using **Export illustrated HTML guide** after generating a song. Automatic guide export is off by default.
 
-The standalone report includes:
+The full report covers the following topics.
 
 - Sound-design intent and listening targets for all 16 tracks.
 - Individual patch labs covering the selected synthesis machines and the actual generated or inherited settings.
@@ -225,7 +253,7 @@ The graphics are teaching illustrations, not measurements of the hardware's audi
 - Elektron Digitone II and a USB data connection for hardware audition, preset scanning and native uploads.
 - Compatible preset records or an auditioned hardware kit for native sound assignment. The public release ships without private presets.
 
-Native write support is deliberately restricted in 1.0:
+The application recognizes two firmware builds for native writes.
 
 | Digitone II firmware | Native write support |
 | --- | --- |
@@ -254,7 +282,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.0.8>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.1.0>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
@@ -330,7 +358,7 @@ This project was **vibe coded with AI assistance**. Research and iterative testi
 - Sound quality is not measured by the automated tests. A technically valid patch can sound terrible.
 - Shared delay/reverb and the Digitone II's shared 16-voice pool limit independent routing and simultaneous voices. The rumble is an approximation of a conventional processed techno rumble, not a separately resampled wet-only audio track.
 - Newer or unrecognized firmware is not supported for native writes. Community-derived parameter mappings can be incomplete or incorrect.
-- The latest release has not undergone a complete live hardware upload or audio audition. Some legacy tests require private fixtures; others have outstanding failures.
+- The latest release has not undergone a complete live hardware upload or audio audition. Five historical tests still require specific private fixtures. See the implementation report in the development repository for test coverage.
 - New pattern and kit names use the TTW prefix (e.g. TTW ACID GROOVE), within the 16-character device limit. Older app-generated patterns remain eligible for protected overwrites; legacy storage keys and import identifiers are retained internally for compatibility. Existing user preset names are preserved, and hardware Song Mode entries are not written.
 
 ### Research and acknowledgments
@@ -357,13 +385,19 @@ The app is built with HTML, CSS and JavaScript and runs directly from files or a
 | `techno-design.js`, `synth.js`, `library.js` | Sound design and compatible preset assignment |
 | `mix-design.js`, `sidechain-ui.js` | Mixer and compression controls |
 | `native.js`, `native-ui.js` | Experimental native encoding, scanning and transfers |
-| `song-report.js`, `patch-lab.js`, `masterclass.js` | Educational report and patch exercises |
+| `Resources/`, `style-rules.js` | Offline study records, production profiles, generation and validation |
+| `song-state.js` | Read-only encoder projection and comparison |
+| `song-report.js`, `course.js`, `score-figures.js` | Educational chapters, labs, source links and diagrams |
 | `server.py`, `Launch.command` | Local server and macOS launcher |
 
-Node.js is required for JavaScript regression tests, not for ordinary app use. For example:
+Developers can use Node.js to run the regression tests in a source checkout. These commands exercise generation and documentation without a device.
 
 ```bash
 node report-test.js
+node course-test.js
+node song-state-test.js
+node style-rules-test.js
+node score-figures-test.js
 node sidechain-test.js
 node project-reset-test.js
 ```

@@ -46,3 +46,6 @@ techno-trainwreck-*.txt
 
 # New release diagnostics and exports
 trainwreck-*.json
+
+# Locally generated educational examples
+/StudySamples/

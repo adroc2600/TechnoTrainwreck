@@ -1,0 +1,229 @@
+/* Final guide data, using the same kit builder and pattern encoder as Upload.
+ * No device access. Unknown destination settings stay unknown. A synthetic
+ * envelope is only scratch space for projection and must never be uploaded. */
+(function(root){
+'use strict';
+const N=root.ForgeNative||(typeof require==='function'&&require('./native'));
+const B=root.ForgeLibrary||(typeof require==='function'&&require('./library'));
+const S=root.ForgeSynth||(typeof require==='function'&&require('./synth'));
+const KIT=89088, PRESETS=89148, NOTES=18996, LOCKS=68148;
+const FX={...N.FX,...N.RUMBLE_FX};
+const check=(ok,msg)=>{if(!ok)throw Error('Song projection: '+msg);};
+const view=p=>new DataView(p.buffer,p.byteOffset,p.byteLength);
+const label=i=>'T'+String(i+1).padStart(2,'0');
+
+// Inverse of native.js lengthCode. One step here is a sixteenth note.
+function gate(code){
+ check(Number.isInteger(code)&&code>=0&&code<127,'unrecognized note length');
+ return code<=14?(code+2)/16:(1+(code-14)%16/16)*2**Math.floor((code-14)/16);
+}
+function scratch(layout,slot){
+ const p=new Uint8Array(99840), v=view(p);
+ v.setUint32(0,layout); v.setUint32(KIT,0xbeefbace); v.setUint32(KIT+4,layout);
+ p[88816]=slot;
+ return p;
+}
+
+// Model the same rounding for a draft before hardware initialization and
+// cross-check against emitted notes for a complete kit.
+function planned(n){
+ check([n.len,n.micro,n.vel].every(Number.isFinite),'missing gate, velocity or timing');
+ const ticks=Math.max(-23,Math.min(23,Math.round(n.micro*24)))||0;
+ return {step:n.step,pitches:[...n.pitches],vel:Math.max(1,Math.min(127,Math.round(n.vel))),
+  len:gate(N.lengthCode(n.len)),micro:ticks/24,ticks};
+}
+function decodeSequence(p,tracks,steps){
+ const v=view(p), rows=tracks.map(()=>new Map());
+ // Extra pitches follow all principal notes. Keep chord order, even when
+ // the first pitch is higher than a later one.
+ for(let j=NOTES;j<LOCKS&&p[j]!==255;j+=6){
+  const i=p[j], step=p[j+1], ticks=v.getInt8(j+5);
+  check(i<16&&step<steps&&(p[5+i*1187+2*step]&1),'note without a trig');
+  const row=rows[i], note=row.get(step)||{step,pitches:[],vel:p[j+3],len:gate(p[j+4]),ticks,micro:ticks/24};
+  check(note.vel===p[j+3]&&note.len===gate(p[j+4])&&note.ticks===ticks,'inconsistent chord articulation');
+  note.pitches.push(p[j+2]); row.set(step,note);
+ }
+ const lanes=tracks.map(()=>[]);
+ for(let q=LOCKS;q<88788&&p[q]!==255;q+=258){
+  const id=p[q],i=p[q+1], lock=tracks[i]?.locks.find(x=>x.id===id);
+  check(lock,'unexpected automation lane');
+  const values=[];
+  for(let step=0;step<128;step++){
+   const word=v.getUint16(q+2+step*2);
+   if(word===65535)continue;
+   check(rows[i].has(step),'automation without an encoded note');
+   values.push({step,value:word/256});
+  }
+  lanes[i].push({id,name:lock.name,values});
+ }
+ for(const t of tracks){
+  const i=t.i, notes=Array.from(rows[i].values()).sort((a,b)=>a.step-b.step);
+  check(t.notes.length===notes.length&&notes.every((n,j)=>{
+   const x=t.notes[j];
+   return x.step===n.step&&x.len===n.len&&x.ticks===n.ticks&&x.vel===n.vel&&
+    n.pitches.length===x.pitches.length&&n.pitches.every((pitch,m)=>pitch===x.pitches[m]);
+  }),label(i)+' note mismatch');
+  check(JSON.stringify(lanes[i])===JSON.stringify(t.locks),label(i)+' lock mismatch');
+  t.notes=notes; t.locks=lanes[i];
+ }
+}
+
+function voice(t,p,i,matched){
+ if(!t.voiceUnison&&!matched)return null;
+ if(!p){
+  const u=t.voiceUnison;
+  return {enabled:u.enabled,amount:u.amount,spread:u.spread,allocation:u.allocation??0};
+ }
+ const o=KIT+10265+5*i, amount=(p[o+1]&127)+1;
+ if(amount>8||p[o]>16||p[o+2]>127)return null;
+ return {enabled:!(p[o+1]&128),amount,allocation:p[o],spread:p[o+2]};
+}
+function arp(t,notes,written){
+ const b=t.presetBytes,mode=['OFF','TRUE','UP','DOWN','CYCL'][b?.[331]]??null;
+ const enabled=mode===null?null:mode!=='OFF';
+ const speed=enabled?({9:'1/8',13:'1/16'}[b[332]]??null):null;
+ const noteLength=enabled?({14:'1/32',30:'1/16'}[b[334]]??null):null;
+ const range=enabled&&b[333]===0?1:null;
+ const varied=new Set(notes.flatMap(n=>n.pitches)).size>1, poly=notes.some(n=>n.pitches.length>1);
+ const held=notes.some(n=>n.pitches.length>1&&n.len>=2);
+ let type;
+ if(!notes.length)type='No input trigs';
+ else if(mode===null)type='ARP state unknown';
+ else if(enabled)type=held?'Native ARP with held chord input':varied?'Native ARP with changing input':'Native ARP with one pitch supplied';
+ else if(poly)type='Written chord input, ARP off';
+ else if(varied&&written)type='Written arpeggio, ARP off';
+ else type=varied?'Written pitch sequence, ARP off':'One pitch, ARP off';
+ return {mode,enabled,active:!!(enabled&&notes.length),type,speed,noteLength,range,held,varied};
+}
+
+// Only report settings written by the encoder, carried by the captured kit,
+// or available from an exact, previously verified destination snapshot.
+function fxValues(song,k,muted,p,matched){
+ const v=p&&view(p), base=song.kitFX;
+ const captured=song.soundSource==='captured'?song.capturedMix?.fx:null;
+ const tail=song.rumbleDesign, active=N.activeTracks(song,k,muted);
+ const useTail=N.sharedRumble(song,muted)||(tail?.kind==='native reverb-fed rumble'&&active.has(8));
+ const out={};
+ for(const [key,off] of Object.entries(FX)){
+  const bytes=captured?.[key];
+  let value=bytes?bytes[0]+bytes[1]/256:null;
+  if(base&&Object.hasOwn(N.FX,key))value=base[key]??(key==='chorusVolume'?100:null);
+  if(useTail&&Object.hasOwn(N.RUMBLE_FX,key))value=tail[key];
+  if(v&&(matched||value!=null))value=v.getUint16(KIT+off)/256;
+  out[key]=Number.isFinite(value)&&value>=0&&value<128?value:null;
+ }
+ return out;
+}
+function compressor(song,k,p,levels,matched,muted){
+ const sc=N.normalizeSidechain(song.sidechain);
+ const decoded=p&&N.readCompressor(p);
+ if(sc?.enabled){
+  const wet=song.rumbleDesign?.kind==='native reverb-fed rumble'&&!!song.rumbleDesign.duckWetFX&&
+   N.activeTracks(song,k,muted).has(8)&&sc.tracks.includes(8);
+  const data=decoded||{...sc,source:2,filter:64,levels,mask:sc.tracks.reduce((mask,i)=>mask|1<<i,0),routingExtra:wet?4:0};
+  return {...data,levels,known:true,enabled:true,wet:!!(data.routingExtra&4)};
+ }
+ if(matched)return {...decoded,known:true,enabled:sc?.enabled??null,wet:!!(decoded.routingExtra&4)};
+ return {known:false,enabled:sc?.enabled??null,mix:sc?0:null,tracks:[],levels,source:null,mask:null,wet:null,
+  threshold:null,ratio:null,makeup:null,filter:null,attack:null,release:null,routingExtra:null};
+}
+
+// Additional names are already mapped by techno-design.js. The filter page
+// depends on the machine, so suppress frequency/resonance on unknown models.
+const extra={77:'Multimode filter type',85:'Filter envelope reset',86:'Amp delay',105:'Base/width routing',106:'Overdrive routing'};
+function parameters(t){
+ const b=t.presetBytes, changes=t.nativeDesign?.changes||[];
+ const fields=b?S.describePreset(t):t.recipe?S.describe(t).map(x=>({...x,known:true})):[];
+ if(!b&&t.recipe)for(const id of Object.keys(extra).map(Number)){
+  if(Object.hasOwn(t.recipe.params,id)&&!fields.some(x=>x.id===id))fields.push({id,value:t.recipe.params[id]});
+ }
+ return fields.flatMap(({id,name,known,value})=>{
+  if(!known&&!extra[id]||b&&value>0x7fff)return [];
+  if(b&&![0,1].includes(b[245])&&[74,75,76,77].includes(id))return [];
+  if(id===77&&b?.[245]!==0)return [];
+  const delta=changes.find(x=>x.id===id&&x.after===value&&x.before!==value);
+  const generated=!!t.recipe&&Object.hasOwn(t.recipe.params,id)&&t.recipe.params[id]===(b?value/256:value);
+  return [{id,name:known?name:extra[id],value:b?value/256:value,
+   generated,changed:!!delta,before:delta&&delta.before<=0x7fff?delta.before/256:null}];
+ });
+}
+function describe(t,i,song,context,patterns,record,muted){
+ const rows=patterns.map(x=>x.tracks[i]),active=rows.some(x=>x.active);
+ const events=rows.flatMap(x=>x.notes);
+ const b=record?.bytes, params=parameters(t);
+ const kept=!!(t.keptSound||song.keptSoundTracks?.includes(i));
+ const modified=!!b&&(!!t.nativeDesign?.changes?.some(x=>x.after===b[28+x.id*2]*256+b[29+x.id*2]&&x.before!==x.after)
+  ||!!t.nativeDesign?.byteChanges?.some(x=>x.after===b[x.offset]&&x.before!==x.after));
+ const manual=t.presetSelection?.reason==='Manual role override';
+ const source=kept?'Kept sound':t.recipe?'Generated sound':!b?'Unassigned':modified?'Modified preset':
+  manual?'Manual override':song.soundSource==='captured'?'Captured preset':t.presetMigration?'Migrated preset':'Unchanged preset';
+ const arpState=arp(t,events,!!song.arpPlan&&i===12);
+ const playMode=({0:'POLY',2:'MONO',3:'MONO LEGATO'})[b?.[324]]??null;
+ const glide=t.machine==='Wavetone'&&playMode==='MONO LEGATO'&&b[326]===100&&b[327]===2&&b[328]===0&&
+  b[329]===1&&b[330]===0&&params.some(x=>x.id===99&&x.value===64)?true:null;
+ const voices=rows.map(x=>x.voice);
+ const sameVoice=voices.every(x=>JSON.stringify(x)===JSON.stringify(voices[0]));
+ return {i,name:t.name,machine:record?.machine??t.machine,presetName:record?.name??t.presetName??null,
+  active,muted:muted.includes(i),source,kept,modified,selectedKeep:!!context.keptTracks?.includes(i),
+  changed:context.changedTracks?.includes(i)??null,sequence:!active?'Inactive':song.soundSourceSwap?'Retained sequence':'Generated sequence',
+  voice:sameVoice?voices[0]:null,arp:arpState,parameters:params,playMode,glide,filter:b?.[245]===1?'Lowpass 4':null};
+}
+
+function project(song,context={}){
+ check(song?.tracks?.length===16&&song.sections?.length>0&&song.sections.length<=6,'require 16 tracks and one to six patterns');
+ const bank=Number.isInteger(context.bank)&&context.bank>=0&&context.bank<8?context.bank:0;
+ const muted=[...new Set(context.muted||[])], slots=N.destinationSlots(bank), warnings=[];
+ const count=song.tracks.filter(t=>t.presetBytes).length;
+ check(count===0||count===16,'incomplete native kit');
+ const serialized=count===16;
+ const layout=serialized?B.preset(song.tracks[0].presetBytes).version+1:null;
+ if(serialized)check([3,4].includes(layout),'unsupported kit format');
+ else warnings.push('Draft only. The sequencer uses projected timing and the sound records have not been materialized.');
+ let records;
+ const patterns=song.sections.map((s,k)=>{
+  const slot=slots[k],name=N.bank(slot),active=N.activeTracks(song,k,muted);
+  let p=null,matched=false,verified=!!(serialized&&context.verifiedSlots?.includes(name)&&context.failedSlot!==name);
+  if(serialized){
+   const build=base=>N.build(base,B.makeKit(base,song),song,k,slot,muted);
+   if(verified&&context.expectedBank){
+    const prior=context.expectedBank.get(slot);
+    if(prior&&prior.length===99840&&view(prior).getUint32(0)===layout&&prior[88816]===slot){
+     p=build(Uint8Array.from(prior));
+     matched=N.verify(p,prior);
+    }
+    if(!matched){
+     warnings.push(name+' differs from the available upload snapshot. Verification does not apply.');
+     verified=false; p=null;
+    }
+   }
+   p=p||build(scratch(layout,slot));
+   if(!records)records=song.tracks.map((_,i)=>B.preset(p.slice(PRESETS+359*i,PRESETS+359*(i+1)),layout-1));
+  }
+  const v=p&&view(p), steps=v?v.getUint16(88808):song.steps;
+  check(steps===song.steps&&steps>=1&&steps<=128,'invalid pattern length');
+  const base=song.soundSource==='captured'?song.capturedMix?.levels:song.mixLevels;
+  const levels=song.tracks.map((_,i)=>{
+   if(!active.has(i))return 0;
+   if(base==null&&!matched)return null;
+   return v?v.getUint16(KIT+28+i*2,true):base[i];
+  });
+  const tracks=song.tracks.map((t,i)=>{
+   const data=active.has(i)?s.notes?.[i]||t.notes:[];
+   const notes=data.map(planned).sort((a,b)=>a.step-b.step);
+   const lanes=data.length&&(serialized||t.recipe)?N.planLocks(t,song,k,i,data):[];
+   const locks=lanes.filter(l=>l.values.length).map(({id,name,values})=>({id,name,
+    values:values.map(x=>({step:x.step,value:x.value})).sort((a,b)=>a.step-b.step)}));
+   return {i,active:active.has(i),level:levels[i],notes,locks,voice:voice(t,p,i,matched)};
+  });
+  if(p)decodeSequence(p,tracks,steps);
+  for(const t of tracks)t.arp=arp(song.tracks[t.i],t.notes,!!song.arpPlan&&t.i===12);
+  const fx=fxValues(song,k,muted,p,matched), comp=compressor(song,k,p,levels,matched,muted);
+  return {k,slot:name,name:s.name,loops:s.loops,steps,bpm:v?v.getUint32(88804)/120:song.bpm,swing:p?p[88812]:song.swing,
+   verified,matched,tracks,fx,compressor:comp};
+ });
+ const tracks=song.tracks.map((t,i)=>describe(t,i,song,context,patterns,records?.[i],muted));
+ return {serialized,bank,muted,warnings,tracks,patterns};
+}
+root.SongState={project,gate,parameters,arp};
+if(typeof module!=='undefined')module.exports=root.SongState;
+})(typeof window!=='undefined'?window:globalThis);
