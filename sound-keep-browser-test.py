@@ -212,4 +212,76 @@ with sync_playwright() as pw:
     assert page.evaluate('mock.reads.length===0 && mock.writes===0')
     assert not errors,errors
     print('PASS: Detroit kick, bass and key overrides preserve the other records, routing and arrangement',flush=True)
+    # Every other profile should offer a comparison for its actual foreground,
+    # including percussion. Start on a clean page with automatic upload off.
+    page=b.new_page()
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.set_content(pre+html,wait_until='load')
+    page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#generate').disabled")
+    page.evaluate("document.querySelector('#complexity').value='75'")
+    genres=page.evaluate("Object.keys(Forge.genres).filter(g=>!['Detroit','Acid Techno'].includes(g))")
+    assert len(genres)==19
+    button=page.locator('#savePhraseComparison')
+    assert button.is_hidden()
+
+    def select_only(track,name):
+        page.evaluate('window.beforeEdit=structuredClone(song)')
+        page.locator('#roleOverrides select').nth(track).select_option(label=name)
+        assert page.locator('#keepSound'+str(track)).is_checked()
+        assert page.evaluate('ForgeSourceSwitch.differences(beforeEdit,song)')==[track]
+        assert page.evaluate('JSON.stringify(song.mixLevels)===JSON.stringify(beforeEdit.mixLevels)')
+        assert page.evaluate('JSON.stringify(song.sidechain)===JSON.stringify(beforeEdit.sidechain)')
+        assert page.evaluate("""i=>song.sections.every((sec,k)=>
+          JSON.stringify(sec.tracks)===JSON.stringify(beforeEdit.sections[k].tracks) &&
+          sec.notes.every((ns,j)=>i===j||JSON.stringify(ns)===JSON.stringify(beforeEdit.sections[k].notes[j])))""",track)
+
+    for genre in genres:
+        page.locator('#genre').select_option(genre)
+        page.locator('#generate').click()
+        page.wait_for_function("g=>song.genre===g && song.designMethod==='native-seeded'",arg=genre)
+        track=page.evaluate("song.genreCore.phrase.track")
+        assert page.evaluate("song.genreCore.foreground===song.tracks[song.genreCore.phrase.track].name"),genre
+        assert button.is_visible() and button.inner_text()==f'Save T{track+1:02d} comparison JSON',genre
+        assert page.locator('#saveAcidComparison').is_hidden() and page.locator('#saveDetroitComparison').is_hidden()
+        original=page.evaluate("JSON.stringify(song)")
+        with page.expect_download() as exported:
+            button.click()
+        assert exported.value.suggested_filename.endswith(f'-T{track+1:02d}-comparison.json')
+        assert page.evaluate("JSON.stringify(song)")==original
+        page.locator('#file').set_input_files({'name':'comparison.json','mimeType':'application/json','buffer':Path(exported.value.path()).read_bytes()})
+        page.wait_for_function("!!song.phraseComparison")
+        assert button.is_hidden()
+        assert page.evaluate('song.phraseComparison.track')==track
+        assert page.evaluate('song.phraseComparison.levels')==[0,25,50,75,100,0]
+        assert page.evaluate('song.sections.map(s=>s.name)')==['MOD 0','MOD 25','MOD 50','MOD 75','MOD 100','REF 0']
+        assert page.evaluate('i=>song.sections[4].notes[i].some(n=>Number.isInteger(n.cutoffLock))',track)
+        if genre in ['Hard Techno','Hardgroove','Industrial Techno']:
+            if not page.locator('#overridesDetails').evaluate('d=>d.open'):
+                page.locator('#overridesDetails summary').click()
+            select_only(0,'PERC · FM Drum')
+            assert page.evaluate('song.phraseComparison.track')==track
+            if genre=='Hard Techno':
+                assert page.evaluate('!!song.rumbleDesign && song.transitionDesign.sharedFX')
+                select_only(8,'BD SINE 2 · FM Drum')
+                assert page.evaluate('!song.rumbleDesign && !song.transitionDesign.sharedFX && song.sections[0].notes[8].length>0')
+                assert page.evaluate('song.phraseComparison.track')==track
+                # Reroll the other sounds without replacing the manual tail
+                # or reintroducing the automatic rumble and its shared FX.
+                page.locator('#keepSound'+str(track)).check()
+                page.evaluate('window.beforeRoll=structuredClone(song)')
+                page.locator('#applySource').click()
+                page.wait_for_function('song.tracks[8].keptSound')
+                assert page.evaluate("!song.rumbleDesign && !song.transitionDesign.sharedFX && song.genreCore.phrase.low==='retained'")
+                assert page.evaluate('song.phraseComparison.track')==track
+                assert page.evaluate('i=>[8,i].every(j=>JSON.stringify(beforeRoll.tracks[j].presetBytes)===JSON.stringify(song.tracks[j].presetBytes))',track)
+                assert page.evaluate('i=>song.sections.every((sec,k)=>JSON.stringify(sec.notes[i])===JSON.stringify(beforeRoll.sections[k].notes[i]))',track)
+            select_only(track,'CHORD · FM Tone')
+            assert page.evaluate("!song.phraseComparison && song.sections.every(s=>s.notes[song.genreCore.phrase.track].every(n=>n.cutoffLock===undefined))")
+            assert button.is_hidden()
+        page.locator('#file').set_input_files({'name':'original.json','mimeType':'application/json','buffer':original.encode()})
+        page.wait_for_function("!song.phraseComparison && song.sections[1].name==='Groove'")
+        assert page.evaluate('JSON.stringify(song)')==original
+        assert page.evaluate('mock.reads.length===0 && mock.writes===0')
+    assert not errors,errors
+    print('PASS: 19 foreground comparisons, download, reload, isolated overrides, T09 routing and restoration without device activity',flush=True)
     b.close()

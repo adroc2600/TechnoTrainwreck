@@ -1,3 +1,21 @@
+## 1.0.8 — Listening build for all 21 styles
+
+Generate a **new composition** to hear the changes. Loading a saved song preserves its notes, and replacing a sound keeps its rhythm. In the HTML guide, compare the Groove table with the pattern grid and the active mixer levels.
+
+For the 19 styles updated after Detroit, start with the kick, the low part and the foreground listed below. T13 is reserved for a written arpeggio or a held input to the native arpeggiator. Many arrangements leave it empty.
+
+| Foreground | Styles | What to listen for |
+|---|---|---|
+| T05 percussion | Hardgroove, Schranz, Tribal | Contrast between the main hit and T07 replies |
+| T06 metallic | Industrial | Short strikes and a gap at the end of the phrase |
+| T10 chord stab | Hard, Dub, Breakbeat, Peak Time | Different spacing, chord lengths and returns |
+| T11 lead | Classic, Hypnotic, Minimal, Melodic, Bleep, Deep, Electro, Dark, Progressive | A written riff whose register and rhythm survive chord processing |
+| T12 atmosphere | Ambient, Ethereal | Attack, sustain and the upper note through the pattern change |
+
+Hard, Industrial, Schranz and Dark favor T09. Peak Time can instead use pitched bass. If an automatic tail lacks a suitable source, the new arrangement switches to T08. Personal kit sounds and manual choices retain their source records. Check the guide for actual levels, sends and active parts.
+
+**To compare modulation**, save the song JSON, then use the numbered comparison button for an eligible generated foreground sound. Load that download to hear six copies of Groove at 0%, 25%, 50%, 75%, 100% and 0%. At zero the underlying accents remain. Compare 01 with 05 at the same monitoring level, then check the intermediate steps and 06. Reload your original JSON to restore the arrangement. Comparison files contain preset data, omit temporary mutes and stay local. The comparison button does not upload anything.
+
 ## 1.0.8 — Detroit Techno listening build
 
 Generate a fresh **Detroit** composition to hear the new parts. Try four bars at 138 BPM. In Groove, listen for T05 rim hits in the gaps between the pitched T08 bass and the T10 key stabs. The second bar moves the reply. Breakdown drops the kick and bass, Build changes the accents, and Peak brings the full phrase back. T09 stays idle. Some songs feature T13 in Build and Peak. The guide distinguishes native ARP input from written notes.

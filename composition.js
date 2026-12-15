@@ -245,35 +245,35 @@ for(let k=0;k<6;k++){const sec=song.sections[k];sec.tracks=arrangements[k];sec.n
  for(let i=0;i<16;i++){const sec=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);song.tracks[i].notes=sec?clone(sec.notes[i]):[];}
  special(song);return song;
 }
-function adaptPresets(song){if(!song.productionStudy||!song.preservePresetSounds)return song;const drumRoles=[0,3,4,5,6,15];for(const sec of song.sections){for(const i of drumRoles)for(const n of sec.notes[i])n.pitches=[60];for(const n of sec.notes[1]){n.pitches=[60];n.len=2.8;} // actual substitute remains unverified
+function adaptPresets(song){if(!song.productionStudy||!song.preservePresetSounds)return song;const drumRoles=[0,3,4,5,6,15];for(const sec of song.sections){for(const i of drumRoles)for(const n of sec.notes[i])n.pitches=[60];for(const n of sec.notes[1]){n.pitches=[60];if(!song.genreCore?.phrase)n.len=2.8;} // actual substitute remains unverified
  // Chord-labelled presets can already contain internal intervals; avoid multiplying built-in chords.
  if(/CHORD|CHRD|CH STUB|HARD 5TH|7THPAD/i.test(song.tracks[7].presetName))for(const n of sec.notes[7])n.pitches=[n.pitches[0]];
  // Do not run every sustained preset as a busy 16th-note arp if its name suggests a pad/drone.
- if(/PAD|DRONE|WASH|ATMOS/i.test(song.tracks[10].presetName)&&sec.notes[10].length>2)sec.notes[10]=song.genre==='Detroit'?sec.notes[10].slice(0,2):sec.notes[10].filter((n,j)=>j%2===0);
+ if(/PAD|DRONE|WASH|ATMOS/i.test(song.tracks[10].presetName)&&sec.notes[10].length>2)sec.notes[10]=song.genre==='Detroit'||song.genreCore?.phrase?sec.notes[10].slice(0,2):sec.notes[10].filter((n,j)=>j%2===0);
  }for(let i=0;i<16;i++){const s=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);song.tracks[i].notes=s?clone(s.notes[i]):[];}return song;}
 // 1.0.2: original genre-specific core loops. Canonical track indices, not physical slots.
 // [foreground, low end, bass rhythm, foreground rhythm, intervals, gate, chord intervals,
 //  percussion rhythm, counter rhythm, backbeat, hook timbre, description]
 const clubProfiles={
  Detroit:[7,'bass',[2,5,7,10,14],[3,10],[0,0,5,0],.8,[0,3,7,10],[3,7,11,15],[1,9,14],[4,12],'electric keys','Syncopated bass and scale-based key answers over a steady kick.'],
- 'Hard Techno':[7,'rumble',[2,6,10,14],[2,11],[0,0,0,0],.35,[0,7,12],[3,7,11,15],[1,5,9,13],[4,12],'rave stab','Relentless kick and tail with short, detuned rave punctuation; no busy melodic counterpoint.'],
- 'Dub Techno':[7,'bass',[2,6,10,14],[3,11],[0,0,0,0],.8,[0,3,7,10],[7,15],[5,13],[],'dub chord','One filtered minor-seventh chord acts as a rhythmic source for echoes; a dry round bass leaves room for repeats.'],
- 'Classic Techno':[10,'bass',[2,5,10,13],[2,6,9,14],[0,7,0,12],.6,[0,5,7],[3,11],[7,15],[4,12],'organ pulse','Repeating organ-like FM pulses and compact bass over drum-machine rhythms.'],
- 'Hypnotic Techno':[10,'bass',[1,3,6,9,11,14],[1,4,7,10,13],[0,0,7,0,3],.48,[0,7],[3,8,13],[5,11],[12],'hypnotic pluck','A five-event cell with cyclic accents and slowly changing spectrum, not a chord progression.'],
- 'Industrial Techno':[12,'rumble',[2,6,10,14],[3,6,11,14],[0],.4,[0,1,6],[1,7,9,15],[2,5,13],[4,12],'metal strike','Grinding FM percussion, off-grid accents and kick-tail pressure with sparse dissonant punctuation.'],
- 'Minimal Techno':[10,'bass',[3,7,14],[5,13],[0,7],.35,[0,3],[3,11],[15],[12],'micro blip','Sparse dry blips and a round bass; empty steps are an essential part of the rhythm.'],
+ 'Hard Techno':[7,'rumble',[2,6,10,14],[2,11],[0,0,0,0],.35,[0,7,12],[3,7,11,15],[1,5,9,13],[4,12],'rave stab','A driving kick supports short rave stabs with space between attacks.'],
+ 'Dub Techno':[7,'bass',[2,6,10,14],[3,11],[0,0,0,0],.8,[0,3,7,10],[7,15],[5,13],[],'dub chord','A filtered chord leaves the second bar open for its echoes over a dry bass.'],
+ 'Classic Techno':[8,'bass',[2,5,10,13],[2,6,9,14],[0,7,0,12],.6,[0,5,7],[3,11],[7,15],[4,12],'organ pulse','Repeating organ-like FM pulses and compact bass over drum-machine rhythms.'],
+ 'Hypnotic Techno':[8,'bass',[1,3,6,9,11,14],[1,4,7,10,13],[0,0,7,0,3],.48,[0,7],[3,8,13],[5,11],[12],'hypnotic pluck','A five-event cell with cyclic accents and slowly changing spectrum, not a chord progression.'],
+ 'Industrial Techno':[12,'rumble',[2,6,10,14],[3,6,11,14],[0],.4,[0,1,6],[1,7,9,15],[2,5,13],[4,12],'metal strike','Short metallic strikes and displaced accents alternate with a quieter answer.'],
+ 'Minimal Techno':[8,'bass',[3,7,14],[5,13],[0,7],.35,[0,3],[3,11],[15],[12],'micro blip','Sparse dry blips and a round bass; empty steps are an essential part of the rhythm.'],
  'Melodic Techno':[8,'bass',[2,6,10,14],[1,5,9,13],[0,7,10,7],1.15,[0,3,7],[7,15],[3,11],[4,12],'melodic lead','A recurring lead with slow minor harmonic development, offbeat bass and a restrained pad.'],
  'Ambient Techno':[9,'bass',[2,10],[0],[0],13.5,[0,7,14],[15],[7],[],'ambient wash','Sustained open intervals with a sparse pulse; pads evolve without dense arpeggios or heavy rumble.'],
- 'Bleep Techno':[10,'bass',[1,7,10,14],[3,6,12],[0,12,7],.28,[0,7],[3,11],[7,15],[4,12],'sine bleep','Very deep bass and isolated high, simple electronic bleeps; avoid wide chords and reverb masking.'],
+ 'Bleep Techno':[8,'bass',[1,7,10,14],[3,6,12],[0,12,7],.28,[0,7],[3,11],[7,15],[4,12],'sine bleep','Very deep bass and isolated high, simple electronic bleeps; avoid wide chords and reverb masking.'],
  'Breakbeat Techno':[7,'bass',[2,5,9,13],[3,11],[0,0,0,0],.55,[0,3,7],[3,7,13,15],[1,9,14],[4,12],'break stab','Broken kicks, syncopated bass and snare with short offbeat stabs.'],
- 'Deep Techno':[10,'bass',[2,5,9,14],[3,8,13],[0,0,7],.7,[0,7],[7,15],[5,11],[],'deep pulse','Muted rolling bass, restrained FM pulses and a slowly shifting distant layer.'],
+ 'Deep Techno':[8,'bass',[2,5,9,14],[3,8,13],[0,0,7],.7,[0,7],[7,15],[5,11],[],'deep pulse','Muted rolling bass, restrained FM pulses and a slowly shifting distant layer.'],
  'Electro-Techno':[8,'bass',[1,3,6,9,11,14],[2,5,10,13],[0,7,12,3],.52,[0,7],[3,7,11,15],[1,9,13],[4,12],'electro pulse','Broken robotic kick/snare grid and a sharply articulated square-like answer to the bass.'],
  Hardgroove:[6,'bass',[2,5,8,11,14],[0,3,6,10,13],[0],.32,[0,7],[0,3,6,10,13],[2,5,9,12,15],[4,12],'funk percussion','Percussion is the hook: syncopated interlocking layers and a compact rolling bass.'],
- Schranz:[6,'rumble',[2,6,10,14],[0,2,3,6,7,10,11,14,15],[0],.28,[0,7],[0,2,3,6,7,10,11,14,15],[1,5,8,9,12,13],[4,12],'driven percussion','Dense repeating percussive pressure and strong kick-tail energy; almost no melodic foreground.'],
+ Schranz:[6,'rumble',[2,6,10,14],[0,2,3,6,7,10,11,14,15],[0],.28,[0,7],[0,2,3,6,7,10,11,14,15],[1,5,8,9,12,13],[4,12],'driven percussion','Two short percussion voices exchange accents over a steady kick.'],
  'Tribal Techno':[6,'bass',[2,6,9,14],[0,3,6,9,12,15],[0],.5,[0,7],[0,3,6,9,12,15],[2,5,8,11,14],[4,12],'interlocking toms','Interlocking tom-like and hand-drum-inspired accents; rhythmic conversation instead of multiple melodies.'],
- 'Dark Techno':[10,'rumble',[2,6,10,14],[2,7,11],[0,1,0],.75,[0,1,7],[3,11],[7,15],[12],'dark pulse','Low-register semitone tension, metallic punctuation and deep kick pressure.'],
+ 'Dark Techno':[8,'rumble',[2,6,10,14],[2,7,11],[0,1,0],.75,[0,1,7],[3,11],[7,15],[12],'dark pulse','The low pulse rises to its scale neighbor and returns over sparse metallic accents.'],
  'Peak Time Techno':[7,'rumble',[2,6,10,14],[2,6,11,14],[0,0,0,0],.55,[0,7,12],[3,7,11,15],[1,9,13],[4,12],'peak stab','A clear short rave hook and strong low-end anchor, with density increasing toward the peak.'],
- 'Progressive Techno':[10,'bass',[2,6,10,14],[1,4,6,9,11,14],[0,7,3,10,7,12],.72,[0,3,7],[7,15],[3,11],[4,12],'progressive pluck','A repeated pluck develops over a gradual minor chord progression rather than frequent unrelated hooks.'],
+ 'Progressive Techno':[8,'bass',[2,6,10,14],[1,4,6,9,11,14],[0,7,3,10,7,12],.72,[0,3,7],[7,15],[3,11],[4,12],'progressive pluck','A repeated pluck develops over a gradual minor chord progression rather than frequent unrelated hooks.'],
  'Ethereal Techno':[9,'bass',[2,7,10,14],[0],[0],12,[0,7,14],[7,15],[11],[],'ethereal pad','Softened attacks, open upper intervals and airy echoes above a steady restrained pulse.' ]
 };
 // Detroit uses a single degree plan for the bass, keys and answering part.
@@ -461,60 +461,373 @@ function detroitComparison(source){
  song.transitionDesign.why='The same Groove plays at five depths. The last slot repeats the first.';
  return song;
 }
+// Canonical low-end role. Decide before designing the patch or its shared FX.
+function prefersTail(song){
+ if(clubProfiles[song.genre]?.[1]!=='rumble')return false;
+ return song.genre!=='Peak Time Techno'||(Math.imul(song.seed^0x3ca5,0x9e3779b1)>>>0)<0xa0000000;
+}
+// The written foreground and its modulation share one ordinal sequence.
+// Increasing depth never moves a note or consumes another random draw.
+function phraseMotion(notes,genre,k,steps,depth,cutoff){
+ const [hook]=clubProfiles[genre],percussion=hook===6||hook===12;
+ const pad=hook===9,hyp=genre==='Hypnotic Techno',industrial=genre==='Industrial Techno';
+ const gentle=pad||['Minimal Techno','Deep Techno','Dub Techno'].includes(genre);
+ const cycle=hyp?4:genre==='Tribal Techno'?3:genre==='Schranz'?5:0;
+ let lastBar=-1,index=0;
+ for(const [j,n] of notes.entries()){
+  const b=Math.floor(n.step/16),position=n.step/steps;
+  index=b!==lastBar?0:index+1;lastBar=b;
+  const accent=cycle?j%cycle===0:pad?b%4===0:industrial?index%2===b%2:index===(b+(k===3?1:0))%2;
+  const weight=accent?1:-1,amount=depth/100;
+  const lift=[-8,0,-12,Math.round(14*position)-5,5,-11][k];
+  const base=pad?67:gentle?75:percussion?84:82;
+  n.vel=base+lift+weight*(pad?5:9)+Math.round(amount*weight*(percussion?16:gentle?10:13));
+  delete n.cutoffLock;
+  if(cutoff==null||!depth)continue;
+  const contour=hyp?Math.sin(j*Math.PI/10)*11:pad||genre==='Progressive Techno'?position*25-9:
+    industrial?(b%2?9:-8):genre==='Dub Techno'?6-index*11:((b%4)-1)*3;
+  const change=weight*(gentle?13:17)+contour+[-10,0,-14,24*position-6,8,-8][k];
+  n.cutoffLock=F.clamp(cutoff+Math.round(change*amount),6,120);
+ }
+}
+function phraseComparison(source){
+ const track=source?.genreCore?.phrase?.track,t=source?.tracks?.[track],groove=source?.sections?.[1];
+ if(!clubProfiles[source?.genre]||source.trackLayout!==F.layoutId||source.phraseComparison||
+    source.designMethod!=='native-seeded'||!source.transitionDesign||!t?.nativeDesign||!t.melodicDesign?.filterLock||
+    t.keptSound||t.presetMigration||t.presetBytes[28+2*74]>=128||!source.mixLevels?.[track]||
+    groove?.name!=='Groove'||!groove.tracks.includes(track)||!groove.notes[track].length)
+  throw Error('Generate a fresh song with editable cutoff on the foreground track.');
+ const B=root.ForgeLibrary||(typeof require==='function'?require('./library'):null);
+ for(const tr of source.tracks){
+  const p=B.preset(tr.presetBytes,t.presetVersion);
+  if(tr.presetVersion!==p.version||tr.machine!==p.machine||tr.presetName!==p.name)throw Error('Preset metadata mismatch.');
+ }
+ const atDepth=depth=>{
+  const notes=structuredClone(groove.notes[track]);
+  phraseMotion(notes,source.genre,1,source.steps,depth,t.presetBytes[28+2*74]);
+  return notes;
+ };
+ if(atDepth(source.complexity).some((n,j)=>n.vel!==groove.notes[track][j].vel||n.cutoffLock!==groove.notes[track][j].cutoffLock))
+  throw Error('The original Groove accents or cutoff locks have changed.');
+ const song=structuredClone(source),levels=[0,25,50,75,100,0];
+ song.phraseComparison={levels,track,sourceComplexity:source.complexity};
+ song.sections=levels.map((depth,k)=>{
+  const sec=structuredClone(groove);
+  sec.name=k===5?'REF 0':'MOD '+depth;sec.loops=1;
+  sec.notes[track]=atDepth(depth);
+  sec.transitionNote='Compare the same '+t.name.toLowerCase()+' phrase with velocity and cutoff motion at '+depth+'%.';
+  return sec;
+ });
+ song.tracks.forEach((tr,i)=>{tr.notes=structuredClone(song.sections[1].notes[i]);});
+ delete song.arpInputTrack;delete song.arpPlan;
+ if(song.harmonyChords)delete song.harmonyChords[12];
+ song.transitionDesign.why='Groove repeats at five depths. The last slot repeats the first.';
+ return song;
+}
+
+// Preserve the previous four-bar melodic theme at its reference depth.
+// Sample the old rhythm and contour choices once, independently of depth.
+function melodicTheme(seed){
+ let x=(seed^0x5d2a1c07)>>>0;
+ const rand=()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296);
+ const pick=xs=>xs[Math.floor(rand()*xs.length)];
+ const roots=pick([[0,0,5,3],[0,5,3,4],[0,3,5,4]]);
+ const rotate=row=>{
+  const shift=pick([0,0,1,-1]);
+  const result=row.map(n=>(n+shift+16)%16).sort((a,b)=>a-b);
+  if(result.length>2&&rand()<.65){
+   const j=1+Math.floor(rand()*(result.length-1));
+   result[j]=(result[j]+pick([-1,1])+16)%16;
+  }
+  return [...new Set(result)].sort((a,b)=>a-b);
+ };
+ const mask=rotate([1,5,9,13]),bass=rotate([2,6,10,14]);
+ // Preserve the former two-hit percussion choice and lead phase.
+ rotate([3,11]);
+ if(rand()<.6){rand();rand();}
+ rand();rand();
+ const shift=pick([0,0,1]);
+ return {roots,mask,bass,cell:[0,1,2,3].map(j=>[0,4,2,6,4,7][(j+shift)%4+shift])};
+}
+function phrasePlan(song,designed,overrides,captured){
+ const g=song.genre,[hook,,bass,mask,,,,,,,name,why]=clubProfiles[g];
+ let state=Math.imul(song.seed^0x9246b7,0x9e3779b1)>>>0;
+ const pick=xs=>xs[Math.floor(((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)*xs.length)];
+ const want=prefersTail(song);
+ const retained=captured||!!overrides[1]||(!designed&&!song.tracks[1].presetSelection?.rumbleSubstitute);
+ const tail=want&&(retained||!!song.rumbleDesign);
+ const low=tail?(song.rumbleDesign?'tail':'retained'):want?'fallback':'bass';
+ const sparse=['Minimal Techno','Dub Techno','Deep Techno','Ambient Techno','Ethereal Techno'].includes(g);
+ const broken=g==='Breakbeat Techno',electro=g==='Electro-Techno',ambient=g==='Ambient Techno';
+ const kick=broken?pick([[0,6,10],[0,3,10,14],[0,7,11]]):electro?pick([[0,3,8,11],[0,6,8,14],[0,2,8,11]]):
+  ambient?[0,8]:[0,4,8,12];
+ const rigid=electro&&pick([true,false]);
+ const tone=song.tracks[hook];
+ const single=hook===7&&!tone.melodicDesign&&/CHORD|CHRD|CH STUB|HARD 5TH|7THPAD/i.test(tone.presetName);
+ const harmonic=g==='Progressive Techno'||g==='Melodic Techno';
+ const theme=g==='Melodic Techno'?melodicTheme(song.seed):null;
+ const roots=theme?.roots||pick([[0,0,5,3],[0,3,5,4],[0,5,3,4]]);
+ const route=song.bars===2?[0,roots[2]]:[...roots,0,roots[2],roots[1]||3,0];
+ const progression=Array.from({length:song.bars},(_,j)=>harmonic?route[j]:0);
+ const upper=['Classic Techno','Melodic Techno','Deep Techno','Electro-Techno','Progressive Techno','Ethereal Techno','Peak Time Techno'].includes(g);
+ // A separate draw keeps the arp independent of mask edits and sound selection.
+ const responseMode=(Math.imul(song.seed,0x9e3779b1)>>>0)%7;
+ const choice=upper?['native','off','off','native','written','written','off'][responseMode]:['Dub Techno','Ambient Techno'].includes(g)?pick(['off','off','off','written']):'off';
+ const arp=choice!=='off'&&song.tracks[10].machine!=='FM Drum';
+ const native=!!(arp&&choice==='native'&&designed&&!overrides[10]&&song.tracks[10].melodicDesign);
+ const shape=single?null:hook===9?'open':hook!==7?null:g==='Dub Techno'?pick(['seventh','seventh','sus4','triad']):
+  broken?'triad':pick(['fifth','open','triad']);
+ const chords={};
+ if(shape)chords[F.inverse[hook]]=shape;
+ if(harmonic){chords[9]='triad';chords[11]='fifth';}
+ if(electro||g==='Classic Techno')chords[9]='fifth';
+ if(g==='Deep Techno')chords[11]='fifth';
+ const width=hook===9?[13]:g==='Classic Techno'||harmonic&&!arp?[10]:[];
+ const phrase={track:F.inverse[hook],native,low,rigid,shape,chords,width,doubles:[],accents:g==='Hypnotic Techno'?4:null};
+ const cutoff=designed&&!overrides[hook]&&tone.melodicDesign?.filterLock&&tone.presetBytes[28+2*74]<128?tone.presetBytes[28+2*74]:null;
+ const hats=pick(sparse?[[1,7,11],[3,7,15],[1,5,11,15],[3,9,13]]:[[1,3,5,7,9,11,13,15],[1,3,7,9,11,15],[3,5,7,11,13,15],[1,5,7,9,13,15]]);
+ const open=pick(sparse?[[2,10],[6,14],[2,14]]:broken?[[2,9,14],[3,6,13]]:[[2,6,10,14],[2,6,10,14],[2,6,14]]);
+ const shifts=pick([0,1,2,3]),head=pick([0,0,1,-1]);
+ const vary=(row,shift)=>row.map(s=>(s+shift+16)%16).sort((a,b)=>a-b);
+ // Vary the pickup or the release of a cell without changing its role.
+ // Hypnotic keeps five events. Dark always resolves the middle neighbor.
+ const masks={
+  'Hard Techno':[mask,[2,10],[3,11],[3,13],[6,14]],
+  'Dark Techno':[mask,[1,6,9],[2,5,11],[3,7,13],[2,9,14]],
+  'Hypnotic Techno':[mask,[2,5,8,11,14],[1,4,7,11,14],[2,5,8,12,15]],
+  'Industrial Techno':[mask,[1,6,9,14],[2,5,11,13],[3,7,10,15]],
+  Hardgroove:[mask,[0,3,5,10,13],[0,3,6,9,13],[0,2,6,10,13]],
+  Schranz:[mask,[0,1,3,6,7,9,11,14,15],[0,2,3,5,7,10,11,13,15],[0,2,3,6,7,9,11,14,15]],
+  'Tribal Techno':[mask,[0,3,6,9,13,15],[0,3,6,10,12,15],[0,3,7,9,12,15]]
+ };
+ const hm=theme?.mask||(masks[g]?pick(masks[g]):vary(mask,hook===9||hook===6?0:head));
+ const bm=theme?.bass||vary(bass,pick([0,1,-1,0]));
+ const lift=pick([1,5,7,9,11,13,15]);
+ if(!theme&&bm.length>1&&!bm.includes(lift)){
+  const j=pick([0,1,bm.length-1]);
+  if(Math.abs(lift-bm[j])<=4||hook===9)bm[j]=lift;
+  bm.sort((a,b)=>a-b);
+ }
+ const cell=theme?.cell||({
+  'Classic Techno':pick([[0,4,0,7],[0,0,4,2],[0,7,4,0]]),
+  'Hypnotic Techno':pick([[0,0,4,0,2],[0,2,0,0,4],[0,4,0,2,0]]),'Dark Techno':[0,1,0],
+  'Bleep Techno':pick([[0,7,4],[0,7,0],[7,0,4]]),
+  'Electro-Techno':pick([[0,4,7,2],[0,7,4,0]]),
+  'Minimal Techno':pick([[0,0],[0,4]]),'Deep Techno':[0,0,4],
+  'Progressive Techno':[0,4,2,6,4,7]
+ })[g]||[0];
+ return {g,hook,name,why,tail,sparse,broken,electro,ambient,kick,rigid,harmonic,arp,native,shape,phrase,cutoff,
+  progression,hats,open,shifts,hm,bm,cell,pick};
+}
+// Canonical roles until library assignment maps the complete arrangement
+// to physical tracks. Plan each bar against the actual kick and answer.
 function genreArrangement(song,{designed=false,overrides={},captured=false}={}){
  if(song.genre==='Detroit')return detroitArrangement(song,designed,overrides,captured);
- const p=clubProfiles[song.genre];if(!p)return song;const [hook,low,bassMask,hookMask,baseCell,gate,baseIntervals,basePerc,baseExtra,clap,timbre,why]=p;
- let state=(song.seed^0x5d2a1c07)>>>0;const r=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296),pick=a=>a[Math.floor(r()*a.length)];
- const pc=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),scale=song.harmonyScale?.notes||F.genres[song.genre].scale;
- const reg=(pitch,a,b)=>{while(pitch<a)pitch+=12;while(pitch>b)pitch-=12;return pitch};const rootBass=reg(36+pc,36,47),mid=reg(48+pc,48,59),upper=reg(60+pc,60,71);
- const progression=['Melodic Techno','Progressive Techno'].includes(song.genre)?pick([[0,0,5,3],[0,5,3,4],[0,3,5,4]]):[0,0,0,0];
- const phase=pick([0,0,1,-1]),rotate=(a,n)=>a.map(x=>(x+n+16)%16).sort((a,b)=>a-b),unique=a=>[...new Set(a)].sort((a,b)=>a-b);
- const tweakMask=(mask,amount=1)=>{let out=mask.slice();if(out.length>2&&song.complexity>35&&r()<.65){const j=1+Math.floor(r()*(out.length-1));out[j]=(out[j]+pick([-amount,amount])+16)%16;}return unique(out);};
- const hm=hook===9?hookMask.slice():hook===6||hook===12?tweakMask(hookMask):tweakMask(rotate(hookMask,phase)),bm=tweakMask(rotate(bassMask,pick([0,0,1,-1]))),perc=hook===6?hm:tweakMask(basePerc),extra=tweakMask(rotate(baseExtra,pick([0,0,1,-1])));
- let cell=baseCell.slice(),intervals=baseIntervals.slice();if(hook===8||hook===10){if(cell.length>2&&r()<.6){const j=1+Math.floor(r()*(cell.length-1));cell[j]=pick(cell);}if(r()<.45)cell=cell.slice().reverse();}
- if(hook===7&&song.genre==='Dub Techno'){intervals=pick([baseIntervals,[0,3,7],[0,3,10],[0,5,7,10]]).slice();if(r()<.5){intervals.push(intervals.shift()+12);intervals.sort((a,b)=>a-b);}}
- if(hook===7&&['Hard Techno','Peak Time Techno'].includes(song.genre))intervals=pick([[0,7],[0,7,12],[0,3,7]]).slice();
- const broken=song.genre==='Breakbeat Techno'||song.genre==='Electro-Techno',ambient=song.genre==='Ambient Techno',sparse=['Minimal Techno','Bleep Techno','Dub Techno','Ambient Techno','Ethereal Techno'].includes(song.genre),heavy=low==='rumble',percussive=hook===6||hook===12;
- const kick=broken?pick(song.genre==='Electro-Techno'?[[0,3,8,11],[0,6,8,14],[0,2,8,11]]:[[0,6,10],[0,3,10,14],[0,7,11]]):ambient?[0,8]:[0,4,8,12];
- const lowRole=heavy?1:2, v=song.composition?.variation||{}, hats=sparse?pick([[3,7,15],[1,7,11,15],[3,11,15]]):pick([[1,3,5,7,9,11,13,15],[3,5,7,11,13,15],[1,3,7,9,11,15]]),oh=sparse?pick([[6,14],[2,10],[10,14]]):[2,6,10,14];
- // One primary voice, a restrained answer only where it makes musical sense.
- const answer=percussive?15:hook===9?11:hook===7?10:7;const harmonic=['Melodic Techno','Progressive Techno'].includes(song.genre);const degree=(d)=>scale[((d%7)+7)%7]+12*Math.floor(d/7);const diatonic=(d,steps)=>steps.map(x=>mid+degree(d+x));
- const templates=Array.from({length:16},()=>[]),add=(i,step,pitches,vel,len,micro=0)=>{if(step<0||step>=song.steps||templates[i].some(n=>n.step===step))return;templates[i].push({step,pitches:Array.isArray(pitches)?pitches:[pitches],vel:Math.max(1,Math.min(127,Math.round(vel))),len:Math.max(.15,Math.min(len,song.steps-step-.15)),micro});};
- const shiftCell=pick([0,0,1]),acc=pick([0,1,2]),drumPitch=60;
- for(let b=0;b<song.bars;b++){const off=16*b,d=progression[song.bars===2?b*2:b%4],deg=scale[d], rb=reg(rootBass+deg,36,47),ch=mid+deg;
-  kick.forEach(s=>add(0,off+s,drumPitch,114,.85));
-  if(heavy){const rp=song.rumbleDesign;for(const s of kick)if(s<15)add(1,off+s+1,drumPitch,rp?rp.trackLevel>90?112:105:96,rp?.gate??2.5);}
-  else for(let j=0;j<bm.length;j++){let s=bm[j];if(kick.includes(s))s++;if(s>=16||kick.includes(s))continue;let next=bm[j+1]??16;const pitch=rb+(song.genre==='Electro-Techno'&&j%4===2?12:0);add(2,off+s,reg(pitch,36,52),j%3===acc?103:87,Math.max(.25,Math.min(heavy?.5:sparse?1.3:.85,next-s-.14,4-s%4-.14)));}
-  clap.forEach(s=>add(3,off+s,drumPitch,s===12?95:87,.48));hats.forEach((s,j)=>add(4,off+s,drumPitch,j%3===acc?83:52,.25,s%2?.035:0));oh.forEach(s=>add(5,off+s,drumPitch,77,.78));
-  perc.forEach((s,j)=>add(6,off+s,drumPitch,j%3===acc?107:72,percussive?gate:.36,s%2?.03:0));extra.forEach((s,j)=>add(15,off+s,drumPitch,j%3===1?91:64,.32));
-  if(hook===12)hm.forEach((s,j)=>add(12,off+s,drumPitch,j%2?76:102,gate));
-  else if(hook===7||hook===9){const voicing=intervals.map(x=>ch+x+(hook===9?12:0));hm.forEach((s,j)=>{if(hook===7&&song.genre==='Dub Techno'&&b%2&&j>0)return;add(hook,off+s,voicing,j?83:95,gate);});}
-  else if(!percussive){hm.forEach((s,j)=>{const base=song.genre==='Bleep Techno'?upper+12:song.genre==='Dark Techno'?mid:upper;let ix=(j+(song.genre==='Hypnotic Techno'?b:0)+shiftCell)%cell.length;const pitch=harmonic?upper+degree(d+([0,4,2,6,4,7][(ix+shiftCell)%6])):base+deg+cell[ix];add(hook,off+s,reg(pitch,song.genre==='Dark Techno'?48:60,song.genre==='Bleep Techno'?89:83),j%3===acc?99:73,gate);});}
-  if(!percussive){if(hook===7)add(10,off+((hm[0]+6)%16),upper+7,66,.38);else if(hook===9)add(11,off,mid+deg,60,12);else if(harmonic)add(7,off+11,diatonic(d,[0,2,4]),71,1.7);else if(!['Bleep Techno','Minimal Techno'].includes(song.genre))add(7,off+11,[ch,ch+intervals[1]],71,.5);}
-  if(!percussive&&['Melodic Techno','Progressive Techno','Deep Techno','Ethereal Techno','Ambient Techno'].includes(song.genre)&&hook!==9)add(9,off,harmonic?diatonic(d,[0,4,7]).map(n=>n+12):[ch+12,ch+19],62,12);
-  if(heavy&&!percussive)add(12,off+15,drumPitch,75,.35);
+ if(!clubProfiles[song.genre])return song;
+ const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);
+ const {g,hook,name,why,tail,sparse,broken,electro,ambient,kick,rigid,harmonic,arp,native,shape,phrase,
+  cutoff,progression,hats,open,shifts,hm,bm,cell,pick}=phrasePlan(song,designed,overrides,captured);
+ const {tracks:t,bars,steps}=song;
+ const [,low,,,,gate,,perc,extra,clap]=clubProfiles[g];
+ const pc=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root);
+ const scale=H.scaleFor(song),degree=d=>scale[d%7]+12*Math.floor(d/7);
+ const sub=d=>36+(pc+degree(d))%12;
+ const high=(d,base=60)=>base+pc+degree(d);
+ const chord=(d,offsets,base=48)=>offsets.map(i=>high(d+i,base));
+ const drum=hook===6||hook===12,pad=hook===9,industrial=hook===12,heavy=low==='rumble';
+ const hardgroove=g==='Hardgroove',tribal=g==='Tribal Techno',schranz=g==='Schranz',peak=g==='Peak Time Techno';
+ const dub=g==='Dub Techno',deep=g==='Deep Techno',minimal=g==='Minimal Techno',bleep=g==='Bleep Techno';
+ const hard=g==='Hard Techno',hyp=g==='Hypnotic Techno',dark=g==='Dark Techno';
+ const repeat=pick([0,1,2]),rimShift=pick([0,-1,1]),pickup=pick([7,11,15]);
+ const sw=s=>s%2?song.swing/100:0;
+ const padAnswer=pick([[0,4],[0,7],[4,7]]),padDelay=pick([0,1,2]);
+ const replyShift=pick([0,1,2,3,4,5,6,7]);
+ const sorted=row=>[...new Set(row)].sort((a,b)=>a-b);
+ const rotation=(row,by)=>sorted(row.map(s=>(s+by+16)%16));
+ const cues=[
+  'Introduce the first attack and a reduced pulse. Keep the answer for Groove.',
+  'Establish the full phrase and listen for the change in emphasis.',
+  'Leave out the kick and low layer. Let the foreground carry the break.',
+  peak?'Play once. Leave the final beat silent before the return.':'Restore the pulse and increase the emphasis toward the return.',
+  'Bring back the complete hook with a second rhythmic layer.',
+  'Thin the upper rhythm and shorten the reply.'
+ ];
+ if(!tail)delete song.rumbleDesign;
+ for(const [k,sec] of song.sections.entries()){
+  const ns=Array.from({length:16},()=>[]),intro=k===0,full=k===1||k===4,br=k===2,build=k===3,exit=k===5;
+  for(let b=0;b<bars;b++){
+   const off=b*16,odd=b%2===1,last=b===bars-1,d=progression[b],turn=odd||last;
+   const returnGap=peak&&build&&last,limit=returnGap?12:16;
+   const put=(i,s,pitches,vel,len,micro=0)=>{
+    if(s<0||s>=limit||ns[i].some(n=>n.step===off+s))return;
+    const room=Math.min(steps-off-s,returnGap?limit-s:Infinity);
+    ns[i].push({step:off+s,pitches:Array.isArray(pitches)?pitches:[pitches],vel,
+     len:Math.min(len,room),micro:rigid?0:micro/24});
+   };
+   const hits=br?[]:kick.filter(s=>s<limit);
+   for(const s of hits)put(0,s,60,s===0?109:broken&&odd?100:106,.8125);
+   if(tail)for(const [j,s] of hits.entries()){
+    const r=song.rumbleDesign;
+    const vel=(r?.velocity??96)-((j+b)%2)*4;
+    const duration=Math.min(r?.gate??2.5,Math.floor((3-sw(s+1)-.125)*8)/8);
+    put(1,s+1,60,vel,duration);
+   }
+   // An even snare landmark separates broken kicks from the offbeat hats.
+   const claps=full||build&&!returnGap?clap:[];
+   for(const s of claps)put(3,s,60,s===4?84:93,.5);
+   const ghost=broken&&full&&odd?(pickup===7?7:11):-1;
+   if(ghost>=0)put(3,ghost,60,49,.25,1);
+   const opens=full?(odd&&repeat===2&&open.length>1?open.slice(1):open):build?[open.at(-1)]:[];
+   for(const s of opens)put(5,s,60,odd?68:75,.625);
+   for(const [j,s] of hats.entries()){
+    if(opens.includes(s)||(!full&&!build&&j%2)||exit&&j>2)continue;
+    if(full&&odd&&j>0&&j%4===shifts)continue;
+    const hot=(j+b+shifts)%3===0;
+    const micro=rigid?0:(j+b)%2?(broken||hardgroove?-1:1):0;
+    put(4,s,60,s===ghost?39:hot?79:51,.25,micro);
+   }
+   if(full&&odd&&!opens.includes(pickup))put(4,pickup,60,47,.25,rigid?0:1);
+
+   // Retain the first foreground event across all six section boundaries.
+   // A rotating answer is shorter and quieter than its underlying drum.
+   let main=hm.slice();
+   if(dub&&odd)main=main.slice(0,1);
+   if((intro||exit||br)&&main.length>1)main=main.filter((_,i)=>i%(exit?3:2)===0);
+   if(build&&last&&main.length>1)main=main.slice(0,-1);
+   if(br&&dark)main=hm.slice();
+   if(peak&&k===4&&turn){
+    // Keep the downbeat answer, then displace the second stab before the pickup.
+    main=sorted([main[0],main[1]+[-1,1,2,0][shifts],main[2],15]);
+   }
+   if(industrial&&last&&main.length>1)main=main.filter(n=>n<13);
+   if(hard&&turn&&full)main=[main[0],Math.min(main[1]+[-2,-1,1,2][shifts],15)];
+   if(dark&&turn&&full)main=[main[0],main[1]+(repeat-1),Math.min(main[2]+[1,2,-1,0][shifts],15)];
+   if((hardgroove||schranz)&&odd&&full)main=sorted([...main.slice(0,-1),schranz?13:14]);
+   if(tribal&&odd&&full)main=sorted([...main.slice(0,-1),14]);
+   if(pad){
+    // Ambient can sustain into the following bar. Ethereal keeps a
+    // common upper fifth when the third voice falls away at the exit.
+    const held=ambient&&!odd&&!last&&(br||repeat===1);
+    const rest=ambient&&odd&&(br||repeat===1);
+    const notes=chord(0,exit&&b>0?[0,4]:odd?padAnswer:[0,4,7],60);
+    const onset=odd&&!br?padDelay:0;
+    if(!rest)put(hook,onset,notes,70,held?24:exit?8:br?15:odd?11:ambient?14:12);
+    if((br||k===4)&&(!arp||!turn)&&(!odd||last)&&!held)
+     put(11,ambient?8:4,high(0,48),ambient?43:48,ambient?6:8);
+   }else for(const [j,s] of main.entries()){
+    if(drum){put(hook,s,60,82,industrial&&odd?.25:tribal?.5:schranz?.25:.3125,
+     s%4===0?0:industrial&&odd?-1:tribal||hardgroove?1:0);continue;}
+    if(hook===7){
+     const pitches=shape?chord(d,H.shapes[shape].steps):high(d,48);
+     const room=Math.floor((16-s-sw(s)-.0625)*16)/16;
+     put(7,s,pitches,88,Math.min(room,br?1:exit?.3125:dub&&odd?1:Math.round(gate*16)/16));
+     continue;
+    }
+    const i=hm.indexOf(s),delta=cell[(i<0?j:i)%cell.length];
+    let pitch=high(d+delta,dark?48:bleep?72:60);
+    if(harmonic)while(pitch>83)pitch-=12;
+    const next=main[j+1]??16;
+    const space=Math.floor((next-s-sw(s)-.0625)*16)/16;
+    const length=br&&!hyp?gate*1.5:exit?gate*.75:gate;
+    put(hook,s,pitch,80,Math.min(space,Math.round(length*16)/16),electro&&!rigid&&s%2?1:0);
+   }
+   // Keep the lower percussion voice distinct from its answer. Only
+   // the marked end accent may double, at a deliberately lower velocity.
+   if(hook===6&&(full||build||br)){
+    const offset=tribal?b%3:odd?1:0;
+    const answers=rotation(extra,offset+replyShift).filter(s=>!main.includes(s));
+    if(!hardgroove||repeat!==0||k===4){
+     for(const [j,s] of answers.entries())if(!br||j===0)
+      put(15,s,60,j===0?75:odd?60:54,tribal?.375:.25,s%2?(shifts%2?-1:1):0);
+     if(full&&odd&&(schranz||hardgroove&&repeat===2)){
+      const s=main.at(-1);put(15,s,60,44,.25);
+      if(k===1)phrase.doubles.push(off+s);
+     }
+    }
+   }else if((full||build)&&!pad){
+    const groove=rotation(perc,rimShift+(odd?1:0));
+    for(const [j,s] of groove.entries()){
+     if((sparse||industrial)&&j>0||s===ghost||hits.includes(s)||main.includes(s))continue;
+     put(6,s,60,j===0?78:odd?53:64,.3125,s%2?1:0);
+    }
+    if(k===4&&!sparse&&!industrial)for(const s of extra.slice(0,2))
+     if(!main.includes(s)&&!groove.includes(s))put(15,s,60,53,.25,s%2?-1:0);
+   }
+   // Budget each gate against the actual displaced kick, reply and wrap.
+   // T08 is an explicit fallback if T09 lacks a usable native source.
+   if(!tail&&!br){
+    const blocked=s=>hits.includes(s)||((electro||hook===6)&&main.includes(s));
+    const candidates=odd?sorted([...bm.slice(0,-1),[13,14,15][shifts%3]]):bm;
+    const used=new Set(),line=[];
+    for(const start of candidates){
+     const s=[start,start+1,start-1,start+2].find(x=>x>0&&x<limit&&!blocked(x)&&!used.has(x));
+     if(s!==undefined){used.add(s);line.push(s);}
+    }
+    line.sort((a,b)=>a-b);
+    const notes=exit?line.slice(0,1):intro?line.filter((_,j)=>j%2===0):line;
+    for(const [j,s] of notes.entries()){
+     const next=Math.min(notes[j+1]??limit,hits.find(x=>x>s)??limit,electro?main.find(x=>x>s)??limit:limit);
+     const room=Math.floor((next-s-sw(s)-.125)*16)/16;
+     const interval=electro&&j===1?12:!sparse&&!harmonic&&!heavy&&odd&&j===notes.length-1?degree(4):0;
+     put(2,s,sub(d)+interval,j===0?98:odd?76:85,Math.min(room,bleep?1.5:sparse?1.25:odd?.75:.875));
+    }
+   }
+   // Upper lines take turns. Held T13 trigs replace sustained harmony
+   // for that bar, keeping the lead and bass independent of arp selection.
+   const response=arp&&turn&&(k===4||build&&!peak);
+   if(response){
+    const start=pad?11:dub?7:5;
+    if(native)put(10,start,chord(d,[0,2,4],60),62,4);
+    else {put(10,start,high(d,60),62,.5);put(10,start+3,high(d+4,60),56,.375);}
+   }else if((br||build||k===4)&&!pad){
+    if(harmonic){
+     if(odd||bars===1&&k===4)put(7,6,chord(d,[0,2,4]),65,1.5);
+     else put(9,0,chord(d,[0,4],60),53,8);
+    }else if(deep&&!odd)put(9,0,chord(0,[0,4],60),49,9);
+    else if(hard||dark||peak||industrial){
+     if(turn&&!returnGap){
+      const strike=industrial?[7,9,10,11,13,14,6,5][replyShift]:11;
+      if(!industrial||!main.includes(strike))put(industrial?15:12,strike,60,63,.3125,industrial&&shifts%2?-1:0);
+     }
+    }else if(broken&&turn)put(8,14,high(4),57,.5);
+    else if((g==='Classic Techno'||electro)&&turn)put(7,14,chord(0,[0,4]),57,.5);
+   }
+  }
+  for(const row of ns)row.sort((a,b)=>a.step-b.step);
+  phraseMotion(ns[hook],g,k,steps,song.complexity,cutoff);
+  sec.notes=ns;sec.tracks=ns.flatMap((row,i)=>row.length?[i]:[]);sec.transitionNote=cues[k];
+  if(heavy&&br)sec.loops=2;
+  if(peak&&build)sec.loops=1;
  }
- // Preserve a core in successive patterns; build through additions and subtraction.
- const intro=[0,4,lowRole,hook],groove=[0,4,5,lowRole,hook,3,6],breakdown=[hook,4,answer],build=[0,4,lowRole,hook,6,answer],peak=[0,3,4,5,lowRole,hook,6,answer,15],outro=[0,4,lowRole,hook];
- if(percussive){groove.push(15);breakdown.push(15);build.push(15);}if(heavy&&!percussive)peak.push(12);if(['Melodic Techno','Progressive Techno','Deep Techno'].includes(song.genre)){breakdown.push(9);build.push(9);peak.push(9);}if(sparse){for(const a of [groove,peak]){if(!percussive){a.splice(a.indexOf(6),1);}}if(song.genre==='Dub Techno'||song.genre==='Minimal Techno'||song.genre==='Bleep Techno'){const j=peak.indexOf(answer);if(j>=0)peak.splice(j,1);}}if(ambient){breakdown.splice(1,1);}
- const layouts=[intro,groove,breakdown,build,peak,outro];const clone=x=>structuredClone(x);
- for(let k=0;k<6;k++){const sec=song.sections[k];sec.notes=templates.map((ns,i)=>{if(!layouts[k].includes(i))return [];let notes=clone(ns);if(i===4&&[0,5].includes(k))notes=notes.filter((n,j)=>j%2===0);if(i===5&&k===1&&sparse)notes=notes.filter((n,j)=>j%2===0);if(i===hook&&k===0&&notes.length>2)notes=notes.filter((n,j)=>j%2===0);if(i===hook&&k===5&&notes.length>2)notes=notes.filter((n,j)=>j%2===0);if(i===hook&&designed&&!overrides[i]&&song.complexity>0&&song.tracks[i].melodicDesign?.filterLock){const base=song.tracks[i].presetBytes[28+74*2];for(const n of notes)n.cutoffLock=Math.max(12,Math.min(115,base+[-8,0,-10,7,12,-5][k]+(n.vel>90?4:0)+Math.round(4*n.step/song.steps)));}return notes;});
-  // Never fire both hats together. Incoming layer previews are intentionally sparse.
-  const open=new Set(sec.notes[5].map(n=>n.step));sec.notes[4]=sec.notes[4].filter(n=>!open.has(n.step));
-  if(k<5&&song.bars>=2&&!sparse&&!percussive){const next=layouts[k+1].find(i=>!layouts[k].includes(i)&&templates[i].length&&[3,5,6,15].includes(i));if(next!==undefined){const n=templates[next].at(-1);sec.notes[next]=[{...clone(n),step:song.steps-1,vel:Math.min(68,n.vel),len:.35}];}}
-  const finalOpen=new Set(sec.notes[5].map(n=>n.step));sec.notes[4]=sec.notes[4].filter(n=>!finalOpen.has(n.step));sec.notes.forEach(ns=>ns.sort((a,b)=>a.step-b.step));sec.tracks=sec.notes.flatMap((ns,i)=>ns.length?[i]:[]);sec.transitionNote=['Introduce the recurring hook and low-end anchor.','Add percussion around the same phrase.','Remove the low end; retain the recognizable motif.','Restore the pulse and introduce a restrained answer.','Fullest version of the same groove, not a new composition.','Strip back to the original core.'][k];
-  if(sparse)sec.loops=[Math.max(4,sec.loops),Math.max(8,sec.loops),4,Math.max(4,sec.loops),Math.max(8,sec.loops),Math.max(4,sec.loops)][k];else if(heavy&&k===2)sec.loops=2;
+ // A captured mix and its common returns are owned by the captured kit.
+ if(!captured){
+  const levels=song.mixLevels;
+  Object.assign(levels,{0:t[0].kickProtected?78:heavy?95:ambient?88:91,1:song.rumbleDesign?.trackLevel??65,
+   2:bleep?88:sparse?78:81,3:broken||electro?65:55,4:41,5:43,6:43,7:45,8:40,9:32,
+   10:34,11:25,12:40,13:30,14:24,15:drum?48:34});
+  levels[hook]=drum?67:pad?57:bleep?59:sparse?63:69;
+  if(song.kitFX)Object.assign(song.kitFX,{patternVolume:82,masterDrive:0,delayVolume:100,reverbVolume:100,
+   chorusVolume:100,delayTime:dub?23:15,feedback:dub?49:pad?34:heavy?22:deep?26:19,
+   delayHP:dub?27:18,delayLP:dub?56:72,reverbDecay:ambient?94:pad?83:dub?68:deep?71:heavy?48:39});
  }
- // Preserve captured mixer exactly. Generated/preset mix is consciously sparse.
- if(!captured){const l=song.mixLevels;l[0]=heavy?105:100;l[2]=song.genre==='Bleep Techno'?98:83;l[hook]=percussive?72:hook===9?62:hook===7?74:78;l[answer]=Math.min(l[answer],42);l[4]=Math.min(50,l[4]);l[5]=Math.min(53,l[5]);l[6]=percussive?72:Math.min(43,l[6]);l[15]=percussive?60:36; if(heavy&&song.rumbleDesign)l[1]=song.rumbleDesign.trackLevel;
-  if(song.kitFX){const dub=song.genre==='Dub Techno',wet=hook===9||song.genre==='Deep Techno';Object.assign(song.kitFX,{patternVolume:82,delayVolume:100,reverbVolume:100,chorusVolume:100,delayTime:dub?23:15,feedback:dub?54:wet?38:heavy?25:22,delayHP:dub?23:18,delayLP:dub?55:72,reverbDecay:wet?102:dub?88:heavy?70:43});}
+ const ns=song.sections[1].notes;
+ const rhythm=i=>ns[i].filter(n=>n.step<16).map(n=>n.step);
+ const intervals=ns[hook][0].pitches.map(p=>p-ns[hook][0].pitches[0]);
+ const lowEnd=phrase.low==='fallback'?'T08 pitched bass fallback. No compatible T09 source.':
+  phrase.low==='retained'?'Kick and retained T09 source':tail?'Kick and reverb-fed T09':'Kick and pitched bass';
+ song.genreCore={name,why,foreground:t[hook].name,lowEnd,kickMask:rhythm(0),hookMask:rhythm(hook),
+  cell:ns[hook].filter(n=>n.step<16).map(n=>n.pitches[0]-ns[hook][0].pitches[0]),
+  intervals,progression,phrase,harmonyMode:'Written scale degrees and original rhythm'};
+ song.transitionDesign={version:3,sharedFX:!!song.rumbleDesign,hookRole:t[hook].name,why:cues.join(' ')};
+ if(song.productionStudy)song.productionStudy.goal=why;
+ song.composition??={};
+ Object.assign(song.composition,{progress:progression,voicing:intervals,inversion:0,motif:song.genreCore.cell,
+  rhythms:{bass:rhythm(2),stab:rhythm(7),lead:rhythm(8),arp:rhythm(10),hat:rhythm(4),openHat:rhythm(5),percussion:rhythm(6)},
+  variation:{...song.composition.variation,hookRole:hook,profileVersion:3}});
+ for(const [i,tr] of t.entries()){
+  const sec=ns[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);
+  tr.notes=structuredClone(sec?.notes[i]||[]);
  }
- if(!heavy&&song.rumbleDesign){delete song.rumbleDesign;} // no rumble in these selected interpretations, no shared rumble override
- if(heavy&&song.rumbleDesign)song.rumbleDesign.why+=' Used as the low-end anchor in the club sections; no competing T08 bass.';
- song.transitionDesign={version:2,sharedFX:!!song.rumbleDesign,hookRole:song.tracks[hook].name,why:'Shared core phrase; additions, removal and controlled cutoff motion create transitions. Sparse styles intentionally leave tracks unused.'};
- song.genreCore={name:timbre,why,foreground:song.tracks[hook].name,lowEnd:heavy?'Kick + rumble':'Kick + pitched bass',kickMask:kick,hookMask:hm,cell,intervals,progression};
- if(song.productionStudy)song.productionStudy.goal=why+(captured?' Captured sounds, mixer and mapped FX are retained.':designed?' Generated voices follow the native genre recipe.':' Existing sound records are untouched; choose appropriate presets for the foreground and low-end roles.');song.composition??={};song.composition.progress=progression;song.composition.motif=cell.slice();song.composition.voicing=intervals.slice();song.composition.rhythms={bass:bm,stab:hook===7?hm:[],lead:hook===8?hm:[],arp:hook===10?hm:[],hat:hats,openHat:oh,percussion:perc};song.composition.variation={...v,hookRole:hook,profileVersion:2};song.composition.inversion=0;song.genreCore.harmonyMode=harmonic?'Diatonic chord-tone motion':'Original interval cell / parallel voicing';
- for(let i=0;i<16;i++){const sec=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);song.tracks[i].notes=sec?clone(sec.notes[i]):[];}
  return song;
 }
 
@@ -571,5 +884,5 @@ function acidComparison(source){
  return song;
 }
 
-root.ForgeComposition={apply,detroitComparison,acidComparison,acidLine,acidPatterns,adaptPresets,profiles:P,chordNotes,special,clubProfiles,genreArrangement};if(typeof module!=='undefined')module.exports=root.ForgeComposition;
+root.ForgeComposition={apply,prefersTail,phraseComparison,detroitComparison,acidComparison,acidLine,acidPatterns,adaptPresets,profiles:P,chordNotes,special,clubProfiles,genreArrangement};if(typeof module!=='undefined')module.exports=root.ForgeComposition;
 })(typeof window!=='undefined'?window:globalThis);

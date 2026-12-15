@@ -27,6 +27,25 @@ function compose(song,{designed=false,overrides={}}={}){
  const r=random((song.seed^0x34a9d2e7)>>>0),chords={},tonal=[7,9,10,11,12,13];
  if(!song.sections.every(s=>s.notes))return song;
  delete song.arpInputTrack;delete song.arpPlan;
+ // The club composer resolves scale degrees while the bass, chord and
+ // upper response are still connected. Keep those attacks and registers.
+ const phrase=song.genreCore?.phrase;
+ if(phrase){
+  const active=i=>song.sections.flatMap(sec=>sec.notes[i]);
+  for(const [i,shape] of Object.entries(phrase.chords)){
+   if(shapes[shape]&&active(i).some(n=>n.pitches.length>1))
+    chords[i]={shape,inversion:0,why:shapes[shape].why};
+  }
+  const input=active(12);
+  if(input.length){
+   song.arpPlan={shape:'triad',why:'A separate upper answer follows the current bass degree.'};
+   if(phrase.native&&designed&&!overrides[12]&&input.every(n=>n.pitches.length>1&&n.len>=2)){
+    song.arpInputTrack=12;
+    chords[12]={shape:'triad',inversion:0,why:'Held notes feed the native T13 arpeggiator.'};
+   }
+  }
+  song.harmonyChords=chords;refreshNotes(song);return song;
+ }
  // The Detroit composer already built each voicing from its scale degree.
  // Rebuilding it from the bottom pitch would change the intended chord.
  const detroit=song.genre==='Detroit'&&song.genreCore?.detroit;
@@ -106,12 +125,15 @@ function performance(song,{designed=false,overrides={},keep=[]}={}){
  // uploads default to unison off; captured kits use captured settings when available.
  for(let i=0;i<16;i++){const t=song.tracks[i];if(locked.has(i))continue;delete t.nativeArp;delete t.voiceUnison;
   if(song.soundSource!=='captured')t.voiceUnison={enabled:false,amount:1,spread:0,why:'One voice per note avoids needless voice stealing.'};else if(t.capturedVoice)t.voiceUnison=structuredClone(t.capturedVoice);
-  if(designed&&!overrides[i]&&t.presetBytes&&(i!==12||song.genre==='Acid Techno'||song.genre==='Detroit')&&t.presetBytes[331]!==0){const before=t.presetBytes[331];t.presetBytes[331]=0;if(t.nativeDesign){const changes=t.nativeDesign.byteChanges||[],old=changes.find(c=>c.offset===331);if(old){old.after=0;if(old.before===0)changes.splice(changes.indexOf(old),1);}else changes.push({offset:331,before,after:0});t.nativeDesign.byteChanges=changes;}}
+  if(designed&&!overrides[i]&&t.presetBytes&&(i!==12||song.genre==='Acid Techno'||song.genre==='Detroit'||song.genreCore?.phrase)&&t.presetBytes[331]!==0){const before=t.presetBytes[331];t.presetBytes[331]=0;if(t.nativeDesign){const changes=t.nativeDesign.byteChanges||[],old=changes.find(c=>c.offset===331);if(old){old.after=0;if(old.before===0)changes.splice(changes.indexOf(old),1);}else changes.push({offset:331,before,after:0});t.nativeDesign.byteChanges=changes;}}
   if(!designed||overrides[i]||!t.melodicDesign||!t.presetBytes)continue;
   if(i===12&&i===arpTrack&&song.sections.some(s=>s.notes[i]?.some(n=>n.pitches.length>1&&n.len>=2))){writeArp(t,r);}
  }
  if(designed&&song.genre!=='Acid Techno'&&song.genre!=='Detroit'&&r()<.78&&!song.tracks.some(t=>t.voiceUnison?.enabled&&t.keptSound)){
-  const candidates=[10,12,11,13].filter(i=>!locked.has(i)&&!overrides[i]&&i!==arpTrack&&song.tracks[i].melodicDesign&&song.tracks[i].machine!=='FM Drum'&&song.sections.some(s=>s.notes[i]?.length)&&song.sections.every(s=>s.notes[i]?.every(n=>n.pitches.length===1)));
+  // Reserve width for the selected single-note part. Keep ARP and
+  // stacked chords independent, especially on the busy return.
+  const eligible=song.genreCore?.phrase?song.genreCore.phrase.width:[10,12,11,13];
+  const candidates=eligible.filter(i=>!locked.has(i)&&!overrides[i]&&i!==arpTrack&&song.tracks[i].melodicDesign&&song.tracks[i].machine!=='FM Drum'&&song.sections.some(s=>s.notes[i]?.length)&&song.sections.every(s=>s.notes[i]?.every(n=>n.pitches.length===1)));
   if(candidates.length){const i=pick(r,candidates),t=song.tracks[i];t.voiceUnison={enabled:true,amount:2,spread:pick(r,[12,20,28]),why:'Two voices widen a single-note lead, pluck or drone; keep low end and polyphonic chord tracks single-voice to conserve the 16-voice pool.'};}
  }
  return song;

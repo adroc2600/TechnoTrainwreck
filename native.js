@@ -30,7 +30,7 @@ function activeTracks(song,section,muted=[]){const s=song.sections[section];retu
 // Acid uses stable returns only while a designed tail participates somewhere.
 function sharedRumble(song,muted=[]){
  if(!song.transitionDesign?.sharedFX||!song.rumbleDesign)return false;
- return song.genre!=='Acid Techno'||song.sections.some((_,k)=>activeTracks(song,k,muted).has(8));
+ return (song.genre!=='Acid Techno'&&!song.genreCore?.phrase)||song.sections.some((_,k)=>activeTracks(song,k,muted).has(8));
 }
 function build(target,template,song,section,slot,muted=[]){validate(target);templateCheck(template,song);check(dv(target).getUint32(0)===dv(template).getUint32(0),'Template and destination versions differ');check(target[88816]===slot,'Target kit index differs from its slot; refusing shared kit');const p=target.slice(),v=dv(p);p.set(template.slice(K),K);const s=song.sections[section],active=activeTracks(song,section,muted);putName(p,88788,patternName(song,section));putName(p,K+8,patternName(song,section));v.setUint32(88804,song.bpm*120);v.setUint16(88808,song.steps);p[88812]=song.swing;p[88813]=0;p[88814]=2; // pattern-wide, 1x
 p.fill(255,T,L);for(let j=L;j<88788;j+=258){p.fill(0,j,j+258);p[j]=p[j+1]=255}

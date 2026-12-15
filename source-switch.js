@@ -13,13 +13,16 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
  assign(next); delete next.soundSourceSwapDraft; delete next.soundRerollPrevious; // Throws before touching the current song if a source is unavailable.
  const clean=notes=>structuredClone(notes||[]).map(n=>{delete n.cutoffLock;return n;});
  const withLocks=(notes,reference)=>{const locks=new Map((reference||[]).filter(n=>Number.isInteger(n.cutoffLock)).map(n=>[n.step,n.cutoffLock]));return clean(notes).map(n=>{if(locks.has(n.step))n.cutoffLock=locks.get(n.step);return n;});};
- const generatedSections=next.sections;
+ // Do not overlay Intro/Build/etc. locks on six copies of the same Groove.
+ // A kept comparison track gets its original automation back below.
+ const grooveOnly=current.phraseComparison||current.genreCore?.phrase?.grooveOnly;
+ const generatedSections=grooveOnly?[]:next.sections;
  next.sections=structuredClone(current.sections).map((sec,k)=>{
    if(sec.notes)sec.notes=sec.notes.map((ns,i)=>withLocks(ns,generatedSections[k]?.notes?.[i]));
    if(sec.transitionNote)sec.transitionNote='Original arrangement retained during sound-source change; audition the new sound palette and transitions.';
    return sec;
  });
- next.tracks.forEach((t,i)=>{t.notes=withLocks(current.tracks[i].notes,t.notes);});
+ next.tracks.forEach((t,i)=>{t.notes=withLocks(current.tracks[i].notes,grooveOnly?[]:t.notes);});
  if(current.sidechain)next.sidechain=structuredClone(current.sidechain);
  if(current.composition)next.composition=structuredClone(current.composition);
  if(current.genreCore)next.genreCore=structuredClone(current.genreCore);else delete next.genreCore;
@@ -37,21 +40,37 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
    const old=current.tracks[i],fresh=next.tracks[i];
    if(!fresh.presetBytes||fresh.presetVersion!==old.presetVersion)throw Error('Kept sound T'+String(i+1).padStart(2,'0')+' is incompatible with the selected source/firmware. Unlock it first.');
    next.tracks[i]=structuredClone(old);next.tracks[i].keptSound=true;
+   if(current.genreCore?.phrase&&next.presetSelection?.tracks)next.presetSelection.tracks[i]=next.tracks[i].presetSelection;
    if(Number.isInteger(oldLevels?.[i])&&newLevels)newLevels[i]=oldLevels[i];
    for(let k=0;k<next.sections.length;k++)if(next.sections[k].notes&&current.sections[k].notes)next.sections[k].notes[i]=structuredClone(current.sections[k].notes[i]);
  }
  // A retained T09 may be a library sound. Never apply a fresh generated
  // rumble recipe to that source or a substituted patch to a retained tail.
- if(next.genre==='Acid Techno'){
-   if(kept.has(8)&&next.designMethod==='native-seeded'){
-     if(current.rumbleDesign)next.rumbleDesign=structuredClone(current.rumbleDesign);
-     else delete next.rumbleDesign;
+ const tail=next.sections.some(sec=>sec.tracks.includes(8)&&sec.notes?.[8]?.length);
+ const manualTail=next.tracks[8].presetSelection?.reason==='Manual role override';
+ if(!tail||manualTail||next.designMethod!=='native-seeded')delete next.rumbleDesign;
+ else if(kept.has(8)){
+   if(current.rumbleDesign)next.rumbleDesign=structuredClone(current.rumbleDesign);
+   else delete next.rumbleDesign;
+ }else if(!next.rumbleDesign&&(current.genreCore?.phrase||current.rumbleDesign||next.genre==='Acid Techno'&&next.tracks[8].presetSelection?.rumbleSubstitute)){
+   throw Error('No compatible T09 source for the retained sequence. Keep T09 or select a manual override.');
+ }
+ if(next.transitionDesign)next.transitionDesign.sharedFX=!!next.rumbleDesign;
+ if(tail&&next.genreCore?.phrase){
+   next.genreCore.phrase.low=next.rumbleDesign?'tail':'retained';
+   next.genreCore.lowEnd=next.rumbleDesign?'Kick and reverb-fed T09':'Kick and retained T09 source';
+ }
+ if(current.phraseComparison){
+   const track=current.phraseComparison.track;
+   if(kept.has(track))next.phraseComparison=structuredClone(current.phraseComparison);
+   else{
+     // Later rerolls still have a repeated Groove, even after the comparison
+     // label disappears. Section-specific modulation no longer applies.
+     if(next.genreCore?.phrase)next.genreCore.phrase.grooveOnly=true;
+     const notice='Groove velocities retained. Changing the foreground sound removed its comparison cutoff locks.';
+     for(const sec of next.sections)sec.transitionNote=notice;
+     if(next.transitionDesign)next.transitionDesign.why=notice;
    }
-   const tail=next.sections.some(sec=>sec.notes[8].length);
-   if(!tail)delete next.rumbleDesign;
-   if(next.transitionDesign)next.transitionDesign.sharedFX=!!next.rumbleDesign;
-   if(tail&&!kept.has(8)&&next.designMethod==='native-seeded'&&next.tracks[8].presetSelection?.rumbleSubstitute)
-     throw Error('No compatible T09 source for the retained Acid sequence. Keep T09 or select a manual override.');
  }
  if(current.detroitComparison){
    if(kept.has(9))next.detroitComparison=structuredClone(current.detroitComparison);
@@ -73,20 +92,23 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
 // Editing one role must not implicitly reroll any unchecked neighbors.
 // Reuse assignment, override and automation guards, then take just this role.
 function replaceTrack(current,assign,i){
- if(!['Acid Techno','Detroit'].includes(current.genre)||!Number.isInteger(i)||i<0||i>=16)throw Error('Invalid track selection');
+ if(!Number.isInteger(i)||i<0||i>=16)throw Error('Invalid track selection');
  const keep=current.tracks.flatMap((_,j)=>i===j?[]:[j]);
  const changed=swap(current,assign,{keep,soundSeed:current.soundSeed});
  const next=structuredClone(current);
  next.tracks[i]=changed.tracks[i];
- if(i===9&&current.detroitComparison){
+ if((i===9&&current.detroitComparison)||i===current.phraseComparison?.track){
    delete next.detroitComparison;
+   delete next.phraseComparison;
+   if(current.phraseComparison)next.genreCore=changed.genreCore;
    for(const [k,sec] of next.sections.entries())sec.transitionNote=changed.sections[k].transitionNote;
-   next.transitionDesign.why=next.sections[0].transitionNote;
+   if(next.transitionDesign)next.transitionDesign.why=next.sections[0].transitionNote;
  }
  next.sections.forEach((sec,k)=>{sec.notes[i]=changed.sections[k].notes[i];});
  if(next.presetSelection)next.presetSelection.tracks[i]=changed.tracks[i].presetSelection;
  if(next.keptSoundTracks)next.keptSoundTracks=next.keptSoundTracks.filter(j=>j!==i);
  if(i===8){
+   if(next.genreCore?.phrase)next.genreCore=changed.genreCore;
    if(changed.rumbleDesign)next.rumbleDesign=changed.rumbleDesign;
    else delete next.rumbleDesign;
    if(next.transitionDesign)next.transitionDesign.sharedFX=!!next.rumbleDesign;
