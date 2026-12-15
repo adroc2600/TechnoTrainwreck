@@ -11,14 +11,19 @@ for(const genre of require('./test-fixtures').genres(F))for(const bars of [1,2,4
  else assert.equal(s.tracks[hook].name,s.genreCore.foreground);
  assert(s.tracks.every((t,i)=>!!t.notes.length===s.sections.some(sec=>sec.notes[i].length)));
  if(previous){const old=make(genre,bars,seed);previous.assign(old,l,3,{},true,true);for(const i of [0,1,2,3,4,5,6,8]){
+  if(genre==='Detroit'){
+   if(i===8)assert(!s.tracks[i].nativeDesign);
+   else {assert.equal(w(s.tracks[i],97),0);assert(w(s.tracks[i],104)<=12*256);}
+   continue;
+  }
   // Acid intentionally changes the kick. Keep the other drums and tail exact.
   if(acid&&i===0){assert(s.mixLevels[i]<=91);assert(w(s.tracks[i],104)<=16*256);continue;}
   assert.deepEqual(s.tracks[i].presetBytes,old.tracks[i].presetBytes,`${genre} track ${i+1}`);assert.equal(s.mixLevels[i],old.mixLevels[i]);unchangedDrumAndRumble++;}}
  for(const i of [7,9,10,11,12,13,14,15]){const t=s.tracks[i];assert(t.melodicDesign);assert.equal(t.melodicDesign.machine,t.machine);machines.add(t.machine);if(acid&&i===7)assert([18,24,39].includes(w(t,104)/256));else assert(w(t,104)<=30*256);assert(w(t,29)===64*256&&w(t,30)===64*256&&w(t,31)===64*256);if(t.machine==='FM Tone'){assert.equal(w(t,34),3*256);assert(w(t,39)<=14*256);}if(t.machine==='Wavetone'){assert.equal(w(t,33),64*256);assert.equal(w(t,39),64*256);}if(t.machine==='Swarmer'){assert(w(t,34)<=24*256);} }
- let referenceFX=null;for(let k=0;k<6;k++){const sec=s.sections[k];assert(sec.notes[0].length);if(acid&&k===5)assert.equal(sec.notes[hook].length,0);else assert(sec.notes[hook].length);assert(!sec.notes[7].length||!sec.notes[8].length);assert(sec.notes.every((ns,i)=>!!ns.length===sec.tracks.includes(i)));assert(sec.notes[9].every(n=>n.pitches.length>=2));const events=sec.notes.flatMap(ns=>ns.flatMap(n=>[[n.step,n.pitches.length],[n.step+n.len,-n.pitches.length]]));let running=0;for(const [,d] of events.sort((a,b)=>a[0]-b[0]||a[1]-b[1])){running+=d;maxGates=Math.max(running,maxGates);}
+ let referenceFX=null;for(let k=0;k<6;k++){const sec=s.sections[k];assert.equal(!!sec.notes[0].length,!(genre==='Detroit'&&k===2));if(acid&&k===5)assert.equal(sec.notes[hook].length,0);else assert(sec.notes[hook].length);assert(!sec.notes[7].length||!sec.notes[8].length);assert(sec.notes.every((ns,i)=>!!ns.length===sec.tracks.includes(i)));assert(sec.notes[9].every(n=>n.pitches.length>=2));const events=sec.notes.flatMap(ns=>ns.flatMap(n=>[[n.step,n.pitches.length],[n.step+n.len,-n.pitches.length]]));let running=0;for(const [,d] of events.sort((a,b)=>a[0]-b[0]||a[1]-b[1])){running+=d;maxGates=Math.max(running,maxGates);}
  const t=fixture(k),p=N.build(t,B.makeKit(t,s),s,k,k),v=new DataView(p.buffer);assert(N.verify(p,N.parse(N.frame(80,k,p),k)));const fx=Object.values(N.RUMBLE_FX).map(off=>v.getUint16(89088+off));if(referenceFX)assert.deepEqual(fx,referenceFX);else referenceFX=fx;let lane=0;
  for(const [i,tr] of s.tracks.entries()){if(!sec.tracks.includes(i))continue;for(const lock of R.locks(tr,s,k,i)){assert.equal(lock.id,74);assert(tr.melodicDesign);const q=68148+lane++*258;assert.equal(p[q],lock.id);assert.equal(p[q+1],i);for(const n of lock.values){assert.equal(v.getUint16(q+2+n.step*2),n.value*256);assert(sec.notes[i].some(x=>x.step===n.step));locks++;}}}patterns++;
- if(k>0){const a=s.sections[k-1];if(!(acid&&k===5))assert(matched(a.notes[hook],sec.notes[hook]),`${genre}/${bars}/${seed} hook discontinuity ${k}`);assert(matched(a.notes[0],sec.notes[0]));const common=a.tracks.filter(i=>matched(a.notes[i],sec.notes[i]));minCommon=Math.min(minCommon,common.length);assert(common.length>=2);boundaries++;}
+ if(k>0){const a=s.sections[k-1];if(!(acid&&k===5))assert(matched(a.notes[hook],sec.notes[hook]),`${genre}/${bars}/${seed} hook discontinuity ${k}`);if(genre!=='Detroit'||(k!==2&&k!==3))assert(matched(a.notes[0],sec.notes[0]));const common=a.tracks.filter(i=>matched(a.notes[i],sec.notes[i]));minCommon=Math.min(minCommon,common.length);assert(common.length>=2);boundaries++;}
  }
  songs++;
 }

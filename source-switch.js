@@ -53,20 +53,36 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
    if(tail&&!kept.has(8)&&next.designMethod==='native-seeded'&&next.tracks[8].presetSelection?.rumbleSubstitute)
      throw Error('No compatible T09 source for the retained Acid sequence. Keep T09 or select a manual override.');
  }
+ if(current.detroitComparison){
+   if(kept.has(9))next.detroitComparison=structuredClone(current.detroitComparison);
+   else{
+     // A replacement sound cannot inherit a calibration from the old patch.
+     for(const sec of next.sections){
+       sec.notes[9]=clean(sec.notes[9]);
+       sec.transitionNote='Retained Groove velocities. Replacing T10 removed the comparison cutoff locks.';
+     }
+     next.tracks[9].notes=clean(next.tracks[9].notes);
+   }
+ }
  if(kept.size)next.keptSoundTracks=[...kept].sort((a,b)=>a-b);
  const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);
  H.performance(next,{designed:next.designMethod==='native-seeded',overrides:Object.fromEntries(next.tracks.flatMap((t,i)=>t.presetSelection?.reason==='Manual role override'?[[i,true]]:[])),keep:[...kept]});
  next.soundSourceSwap=true;
  return next;
 }
-// Editing one Acid role must not implicitly reroll any unchecked neighbors.
+// Editing one role must not implicitly reroll any unchecked neighbors.
 // Reuse assignment, override and automation guards, then take just this role.
-function replaceAcidTrack(current,assign,i){
- if(current.genre!=='Acid Techno'||!Number.isInteger(i)||i<0||i>=16)throw Error('Invalid Acid track selection');
+function replaceTrack(current,assign,i){
+ if(!['Acid Techno','Detroit'].includes(current.genre)||!Number.isInteger(i)||i<0||i>=16)throw Error('Invalid track selection');
  const keep=current.tracks.flatMap((_,j)=>i===j?[]:[j]);
  const changed=swap(current,assign,{keep,soundSeed:current.soundSeed});
  const next=structuredClone(current);
  next.tracks[i]=changed.tracks[i];
+ if(i===9&&current.detroitComparison){
+   delete next.detroitComparison;
+   for(const [k,sec] of next.sections.entries())sec.transitionNote=changed.sections[k].transitionNote;
+   next.transitionDesign.why=next.sections[0].transitionNote;
+ }
  next.sections.forEach((sec,k)=>{sec.notes[i]=changed.sections[k].notes[i];});
  if(next.presetSelection)next.presetSelection.tracks[i]=changed.tracks[i].presetSelection;
  if(next.keptSoundTracks)next.keptSoundTracks=next.keptSoundTracks.filter(j=>j!==i);
@@ -107,5 +123,5 @@ function trackData(t){return JSON.stringify([t?.presetBytes||t?.recipe||null,voi
 function voiceData(t){const u=t?.voiceUnison;return u?[u.enabled,u.amount,u.spread,u.allocation||0]:null}
 function differences(before,after){return after.tracks.map((t,i)=>trackData(t)!==trackData(before?.tracks?.[i])?i:null).filter(i=>i!==null)}
 function patchId(t){let h=2166136261;for(const c of trackData(t))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16).padStart(8,'0')}
-root.ForgeSourceSwitch={swap,replaceAcidTrack,reroll,differences,timbreDifferences,patchId};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
+root.ForgeSourceSwitch={swap,replaceTrack,replaceAcidTrack:replaceTrack,reroll,differences,timbreDifferences,patchId};if(typeof module!=='undefined')module.exports=root.ForgeSourceSwitch;
 })(typeof window!=='undefined'?window:globalThis);

@@ -7,7 +7,23 @@ function template(slot){const p=new Uint8Array(99840),v=new DataView(p.buffer);v
 function song(genre,bars,seed){let s=S.plan(F.generate({genre,bpm:F.genres[genre].bpm,bars,complexity:50,seed}));s.sidechain=structuredClone(sc);return s;}
 function encode(s,k,muted=[]){const t=template(k);return N.build(t,B.makeKit(t,s),s,k,k,muted);}
 let count=0,patterns=0,trigs=0;for(const genre of require('./test-fixtures').genres(F))for(const bars of [1,2,4,8])for(const seed of [2,122,917,4294967295]){
- const s=song(genre,bars,seed);B.assign(s,lib,3,{},true,true);const r=s.rumbleDesign,t=s.tracks[8],rp=D.rumbleProfiles[genre];assert.equal(r.kind,'native reverb-fed rumble');assert.equal(t.machine,'FM Drum');assert.equal(t.presetName,'TTW 09 RUMBLE');assert.equal(word(t.presetBytes,55),0);assert.equal(word(t.presetBytes,94),rp.wet*256);assert.equal(word(t.presetBytes,93),rp.delaySend*256);assert.equal(word(t.presetBytes,96),118*256);assert.equal(word(t.presetBytes,57),127*256);assert.equal(r.duckWetFX,false);assert.equal(word(t.presetBytes,56),rp.body*256);assert.equal(word(t.presetBytes,74),rp.cut*256);assert.equal(word(t.presetBytes,97),256);assert.equal(word(t.presetBytes,90),rp.sustain*256);assert.equal(word(t.presetBytes,104),rp.drive*256);assert.equal(word(s.tracks[0].presetBytes,94),0);if(genre==='Acid Techno'){
+ const s=song(genre,bars,seed);B.assign(s,lib,3,{},true,true);const r=s.rumbleDesign,t=s.tracks[8],rp=D.rumbleProfiles[genre];
+ if(genre==='Detroit'){
+  assert(!r&&!t.nativeDesign&&!s.transitionDesign.sharedFX);
+  for(const [k,sec] of s.sections.entries()){
+   assert.equal(sec.tracks.includes(7),k!==2);
+   assert(!sec.tracks.includes(8)&&!sec.notes[8].length);
+   const p=encode(s,k),v=new DataView(p.buffer);
+   assert.equal(N.readCompressor(p).levels[8],0);
+   for(let q=18996;q<68148&&p[q]!==255;q+=6)assert.notEqual(p[q],8);
+   assert.equal(v.getUint16(K+N.RUMBLE_FX.reverbHP),71*256);
+   assert.equal(v.getUint16(K+N.RUMBLE_FX.reverbLP),115*256);
+   assert.equal(p[K+N.SC.routingExtra]&7,0);
+   assert(N.verify(p,N.parse(N.frame(80,k,p),k)));patterns++;
+  }
+  count++;continue;
+ }
+ assert.equal(r.kind,'native reverb-fed rumble');assert.equal(t.machine,'FM Drum');assert.equal(t.presetName,'TTW 09 RUMBLE');assert.equal(word(t.presetBytes,55),0);assert.equal(word(t.presetBytes,94),rp.wet*256);assert.equal(word(t.presetBytes,93),rp.delaySend*256);assert.equal(word(t.presetBytes,96),118*256);assert.equal(word(t.presetBytes,57),127*256);assert.equal(r.duckWetFX,false);assert.equal(word(t.presetBytes,56),rp.body*256);assert.equal(word(t.presetBytes,74),rp.cut*256);assert.equal(word(t.presetBytes,97),256);assert.equal(word(t.presetBytes,90),rp.sustain*256);assert.equal(word(t.presetBytes,104),rp.drive*256);assert.equal(word(s.tracks[0].presetBytes,94),0);if(genre==='Acid Techno'){
   assert(s.sections.slice(0,5).every(sec=>sec.tracks.includes(7)&&!sec.tracks.includes(8)));
   assert(s.sections[5].tracks.includes(8)&&!s.sections[5].tracks.includes(7));
  }else assert(s.sections[1].tracks.includes(8)&&!s.sections[1].tracks.includes(7));assert(s.sections.some(sec=>sec.tracks.includes(7)));assert.equal(s.mixLevels[8],rp.level);assert.deepEqual(s.sidechain,sc);

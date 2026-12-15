@@ -1,3 +1,15 @@
+## 1.0.8 — Detroit Techno listening build
+
+Generate a fresh **Detroit** composition to hear the new parts. Try four bars at 138 BPM. In Groove, listen for T05 rim hits in the gaps between the pitched T08 bass and the T10 key stabs. The second bar moves the reply. Breakdown drops the kick and bass, Build changes the accents, and Peak brings the full phrase back. T09 stays idle. Some songs feature T13 in Build and Peak. The guide distinguishes native ARP input from written notes.
+
+**Compare the same Groove at five modulation settings**
+
+1. Use generated native sounds and an editable T10 cutoff. Save the original song JSON.
+2. Choose **Save T10 comparison JSON**, then open the download with **Load song JSON**. Saving leaves the current song alone and sends nothing to the device. Both JSON files contain preset data. Keep them private.
+3. Compare 01 and 05, then 02 through 04. T10 velocity and cutoff locks vary while the kit, rhythm and other parts stay fixed. The six slots use 0%, 25%, 50%, 75%, 100% and a repeat of 0%. Use 06 to check the starting sound again. Reload the original JSON to return to the arrangement.
+
+The export excludes temporary mutes. Manual, kept, converted and protected key sounds can limit the comparison. The HTML guide lists active notes, chord intervals, routing and lock counts. Actual levels and timing still need a hardware listening check.
+
 ## 1.0.8 — Acid Techno listening build
 
 The latest generated arrangement uses a shorter, quieter kick and more drive on the supporting parts. Listen for T15 metal strikes between the bass notes, T10 fifth stabs, T11 answers and a filtered rise into Peak. A new composition is required to hear the new arrangement. Existing song files keep their written notes.
