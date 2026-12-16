@@ -15,9 +15,10 @@ SCRIPTS = (
     "engine.js", "native.js", "library.js", "techno-design.js", "genre-study.js",
     "Resources/sources.js", "Resources/techniques.js", "Resources/styles.js",
     "style-rules.js", "voicing.js", "mix-design.js", "patch-lab.js", "composition.js",
-    "synth.js", "song-state.js", "Resources/controls.js", "recipe-ui.js", "app.js", "diagnostics.js",
+    "synth.js", "Resources/synthesis.js", "scratch.js", "source-engine.js",
+    "song-state.js", "Resources/controls.js", "recipe-ui.js", "app.js", "diagnostics.js",
     "score-figures.js", "course.js", "song-report.js",
-    "project-reset.js", "source-switch.js", "native-ui.js", "sidechain-ui.js",
+    "project-reset.js", "source-switch.js", "source-controls.js", "native-ui.js", "sidechain-ui.js",
 )
 
 

@@ -1,8 +1,34 @@
-# Techno Trainwreck 1.1.0
+# Techno Trainwreck 1.2.0
 
 **Every disaster is a learning opportunity.**
 
 Extract **TechnoTrainWreck.zip** with its complete folder structure. Keep the **Resources** folder beside the scripts. Open **index.html** in desktop Chrome or Edge. You can generate and study a draft offline. Leave automatic upload off while exploring. Native sounds need a compatible source and device operations require your consent. See [the hardware warning](#important-hardware-warning) before connecting.
+
+## Sound generation in 1.2.0
+
+**Preset Library** remains the default. Choose Preserve original sound, Subtle genre edits or Genre redesign under **Imported sounds**. Redesign in the standard library workflow uses the existing native-seeded designer. Specific saved sounds always keep their synthesis machine. The sound-only buttons leave the current notes in place, except when explicitly clearing an unused track.
+
+**From Scratch** works without a preset library. Choose the mode and generate to study an offline draft. To turn it into native records, use **Initialized machines for From Scratch**.
+
+1. Use a separate, saved empty pattern with 16 audio tracks and an independent kit. Keep it outside the six output slots. Initialize a track each for FM Tone, FM Drum, Wavetone and Swarmer, retaining the original names, empty tags, default multimode filter and ARP off. Leave all trigs and locks empty.
+2. Import the single native pattern dump or choose **Read initialized machines** with the instrument connected. Confirm only if the machine settings are untouched. The app checks structure, slot, names, tags and machine compatibility. It cannot establish whether someone edited a default without changing its name.
+3. Use **Bind current draft** to preserve the design, notes and mix. Generate creates a new piece. A partial set works only if every requested scratch machine is available. Missing required records block upload. **Forget defaults** removes the browser cache. Bound songs contain their own private data.
+
+**Saved DN2 Pattern** can recall the existing ordered genre kit with its levels and mapped returns. This option starts checked for whole-kit recall. Turn it off for sound-only imports. Use **Read source only** or **Import pattern .syx** for individual transfers. Recapture after changing device projects, even if the slot name is the same. Presets, song JSON, dumps, backups and reports may contain private material.
+
+**Hybrid** starts with scratch as the default. Choose another default or change any row under **Track sources and sequence locks**. Read or import each saved source before selecting its slot and physical track. For example, select Saved DN2 Pattern on T08, enter H15, choose From T04 and press Sound. This applies the base sound and mapped voice setup to the T08 sequence. Pattern locks, sound locks, tempo, master processing and the original source sequence stay out of the transfer.
+
+| Goal | Action |
+|---|---|
+| Keep the patch and rewrite notes | Press Sequence on its row. Keep Sound also protects it on Generate. |
+| Keep the notes and change tone | Press Sound. Keep sequence also protects those events on Generate. |
+| Replace both parts | Press Both with both locks clear. |
+| Keep both parts | Check Keep Sound and Keep sequence. Keep the current bar length. |
+| Remove a part | Release locks, choose Unused and press Both. The track receives zero level, no notes, no lock lanes and no voice reservation. |
+
+Track numbers are physical, with T01 kick, T08 bass, T09 rumble and optional native ARP on T13. A fixed-size native kit still needs a sound record in silent slots. The app uses an inert carrier there. Re-enable a part with a source and Both. Opening a saved song clears the session checkboxes. Source selections and the actual patches travel in the song.
+
+Export the **Full Educational Masterclass** to compare starting and final mapped settings, identify preserved controls, see the actual written trigs and try listening exercises. Values in study drafts are proposed. The app can compare serialized data with read-back only after an authorized upload. Unknown panel choices and the sound of the result still need checking on the instrument.
 
 ## New in 1.1.0
 
@@ -94,7 +120,7 @@ Library selection now searches a wider set of role-appropriate candidates, prefe
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.1.0 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.2.0 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -120,7 +146,7 @@ The harmony implementation is now bundled into `engine.js`, eliminating a separa
 
 ## 1.0.3 — Keep individual sounds
 
-In Sound generation & automatic machines, check **Keep sounds on these tracks** for any patch you want to retain. Keep all / Change all select or clear the 16 locks. Switching native sound sources or pressing the reroll/reload button preserves the selected native patch bytes, machine, per-track level and existing sound-specific cutoff locks. Unchecked tracks may change; manual role overrides still apply. Shared effects follow the newly selected source, so even a retained patch may sound different in the mix. Locks apply to the current composition only and reset on Generate new song or Load song. All-kept rerolls do nothing; native firmware mismatches are rejected. The legacy developer procedural mode does not support native patch locks. Upload behavior and verification are unchanged.
+In Sound generation & automatic machines, check **Keep sounds on these tracks** for any patch you want to retain. Keep all / Change all select or clear the 16 locks. Switching native sound sources or pressing the reroll/reload button preserves the selected native patch bytes, machine, per-track level and existing sound-specific cutoff locks. Unchecked tracks may change; manual role overrides still apply. Shared effects follow the newly selected source, so even a retained patch may sound different in the mix. Since 1.2.0 the locks also protect a newly generated song. Load song resets the checkboxes. All-kept rerolls do nothing; native firmware mismatches are rejected. The legacy developer procedural mode does not support native patch locks. Upload behavior and verification are unchanged.
 
 ## 1.0.2 — Genre-first design
 
@@ -282,7 +308,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.1.0>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.2.0>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 

@@ -33,7 +33,7 @@ if(require.main===module){
   list.push('<li><a href="'+base+'.html">'+style[g].name+'</a> · '+song.bpm+' BPM · seed '+song.seed+
    ' · <a href="'+base+'-song.json" download>Song JSON</a></li>');
  }
- fs.writeFileSync(path.join(dir,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Techno Trainwreck · Study editions</title><style>body{margin:4vw auto;padding:0 1em;max-width:54em;font:1.06rem/1.75 system-ui;color:#183739;background:#fffef9}a{color:#00635a}</style><h1>Techno Trainwreck · 1.1.0</h1><p>'+status+'</p><ul>'+list.join('')+'</ul></html>');
+ fs.writeFileSync(path.join(dir,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Techno Trainwreck · Study editions</title><style>body{margin:4vw auto;padding:0 1em;max-width:54em;font:1.06rem/1.75 system-ui;color:#183739;background:#fffef9}a{color:#00635a}</style><h1>Techno Trainwreck · 1.2.0</h1><p>'+status+'</p><ul>'+list.join('')+'</ul></html>');
  console.log(list.length+' local song and guide pairs in StudySamples');
 }
 module.exports={example,status};

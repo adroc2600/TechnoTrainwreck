@@ -1,3 +1,12 @@
+# Techno Trainwreck · 1.2.0 work log
+
+## 16 December 2026 · Native sound sources
+
+- Resumed from cd2337d. Preserved whole-kit recall, the default library designer and the existing transfer path. Added a separate initialized-machine designer, individual sound transfers, source-aware guidance, locks for sound and sequence and independent row actions.
+- Fixed a stale key during sequence rerolls, original names on T09, missing manual override labels, unsupported held T13 input with ARP off and validation of saved scratch or mixed songs. Retained the verified drums-first layout.
+- Validation completed with 45 JavaScript passes, five specific private-fixture skips, seven browser passes and five packaging tests. Both new generation matrices cover 21 styles, 20 seeds and five complexity levels. The 36-file offline ZIP was checked independently. No live device access, no publication.
+- See [the implementation report and listening checklist](docs/IMPLEMENTATION-1.2.0.md). Remaining gates include owner-confirmed machine defaults, live read-back on a disposable project with permission, panel checks for unmapped controls and listening.
+
 # Techno Trainwreck · 1.1.0 work log
 
 ## 15 December 2026 · baseline and plan

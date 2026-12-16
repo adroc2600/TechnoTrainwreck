@@ -69,14 +69,13 @@ function decodeSequence(p,tracks,steps){
 }
 
 function voice(t,p,i,matched){
- if(!t.voiceUnison&&!matched)return null;
+ if(!t.voiceUnison&&!t.unused&&!matched)return null;
  if(!p){
+  if(t.unused)return {enabled:false,amount:2,spread:0,allocation:0};
   const u=t.voiceUnison;
   return {enabled:u.enabled,amount:u.amount,spread:u.spread,allocation:u.allocation??0};
  }
- const o=KIT+10265+5*i, amount=(p[o+1]&127)+1;
- if(amount>8||p[o]>16||p[o+2]>127)return null;
- return {enabled:!(p[o+1]&128),amount,allocation:p[o],spread:p[o+2]};
+ return N.readVoice(p,i);
 }
 function arp(t,notes,written){
  const b=t.presetBytes,mode=['OFF','TRUE','UP','DOWN','CYCL'][b?.[331]]??null;
@@ -100,7 +99,7 @@ function arp(t,notes,written){
 // or available from an exact, previously verified destination snapshot.
 function fxValues(song,k,muted,p,matched){
  const v=p&&view(p), base=song.kitFX;
- const captured=song.soundSource==='captured'?song.capturedMix?.fx:null;
+ const captured=(song.soundSource==='captured'||song.retainCapturedMix===true)?song.capturedMix?.fx:null;
  const tail=song.rumbleDesign, active=N.activeTracks(song,k,muted);
  const useTail=N.sharedRumble(song,muted)||(tail?.kind==='native reverb-fed rumble'&&active.has(8));
  const out={};
@@ -131,8 +130,47 @@ function compressor(song,k,p,levels,matched,muted){
 // Additional names are already mapped by techno-design.js. The filter page
 // depends on the machine, so suppress frequency/resonance on unknown models.
 const extra={77:'Multimode filter type',85:'Filter envelope reset',86:'Amp delay',105:'Base/width routing',106:'Overdrive routing'};
+const play=b=>({0:'POLY',2:'MONO',3:'MONO LEGATO'})[b?.[324]]??null;
+function setup(b){
+ if(!b)return {};
+ const a=arp({presetBytes:b},[],false);
+ const glide=b[244]===1&&play(b)==='MONO LEGATO'&&b[326]===100&&b[327]===2&&b[328]===0&&
+  b[329]===1&&b[330]===0&&b[226]===64&&b[227]===0;
+ return {filter:['Multimode','Lowpass 4'][b[245]],play:play(b),
+  glide:glide?'Constant time · amount 100':null,
+  arp:a.mode,speed:a.speed,gate:a.noteLength,octaves:a.range};
+}
+// The most recent operation determines the comparison. For a kept sound the
+// original patch can predate several sequence-only edits.
+function soundOrigin(t){
+ const origin=t.soundOrigin;
+ if(!origin)return null;
+ const history=new Set();
+ let source=origin;
+ while(source.kind==='current'&&source.previous&&!history.has(source)){
+  history.add(source); source=source.previous;
+ }
+ const bytes=t.presetBytes, original=origin.originalBytes;
+ // The encoder canonicalizes the preset name and its padding. A change in
+ // that field alone does not constitute a change in the synthesis controls.
+ const named=bytes&&original&&bytes.slice(12,28).some((v,i)=>v!==original[12+i]);
+ const changed=bytes&&original?bytes.some((v,i)=>(i<12||i>=28)&&v!==original[i]):
+  origin.kind==='library'&&bytes&&t.nativeDesign?.changes?.some(x=>x.after===bytes[28+x.id*2]*256+bytes[29+x.id*2]&&x.before!==x.after)?true:null;
+ const label=({
+  scratch:'Synthesized from scratch',current:'Preserved current sound',unused:'Unused track',
+  library:changed==null?'Library preset':changed?'Modified library preset':'Original library preset',
+  pattern:changed==null?'Saved-pattern sound':changed?'Modified saved-pattern sound':'Original saved-pattern sound'
+ })[origin.kind];
+ return {label,kind:origin.kind,root:source.kind,amount:origin.amount,changed,
+  name:source.originalName,slot:source.slot,sourceTrack:source.sourceTrack,
+  machine:source.originalMachine,reason:origin.reason,selection:source.reason,initialized:!!source.initialized,
+  materialized:!!bytes,nameChanged:!!named,originalLevel:origin.originalLevel,originalVoice:origin.originalVoice,
+  before:setup(original),after:setup(bytes)};
+}
 function parameters(t){
+ if(t.unused)return [];
  const b=t.presetBytes, changes=t.nativeDesign?.changes||[];
+ const original=t.soundOrigin?.originalBytes;
  const fields=b?S.describePreset(t):t.recipe?S.describe(t).map(x=>({...x,known:true})):[];
  if(!b&&t.recipe)for(const id of Object.keys(extra).map(Number)){
   if(Object.hasOwn(t.recipe.params,id)&&!fields.some(x=>x.id===id))fields.push({id,value:t.recipe.params[id]});
@@ -141,31 +179,36 @@ function parameters(t){
   if(!known&&!extra[id]||b&&value>0x7fff)return [];
   if(b&&![0,1].includes(b[245])&&[74,75,76,77].includes(id))return [];
   if(id===77&&b?.[245]!==0)return [];
-  const delta=changes.find(x=>x.id===id&&x.after===value&&x.before!==value);
-  const generated=!!t.recipe&&Object.hasOwn(t.recipe.params,id)&&t.recipe.params[id]===(b?value/256:value);
+  const delta=!original&&changes.find(x=>x.id===id&&x.after===value&&x.before!==value);
+  const comparable=original&&b&&(id<33||id>=73||original[244]===b[244])&&
+   (![74,75,76,77].includes(id)||[0,1].includes(original[245])&&(id!==77||original[245]===0));
+  const prior=comparable?original[28+2*id]*256+original[29+2*id]:delta?delta.before:null;
+  const generated=!!t.recipe&&(!t.soundOrigin||t.soundOrigin.kind==='scratch')&&
+   Object.hasOwn(t.recipe.params,id)&&t.recipe.params[id]===(b?value/256:value);
   return [{id,name:known?name:extra[id],value:b?value/256:value,
-   generated,changed:!!delta,before:delta&&delta.before<=0x7fff?delta.before/256:null}];
+   generated,changed:prior!=null&&prior!==value,before:prior!=null&&prior<=0x7fff?prior/256:null}];
  });
 }
 function describe(t,i,song,context,patterns,record,muted){
  const rows=patterns.map(x=>x.tracks[i]),active=rows.some(x=>x.active);
  const events=rows.flatMap(x=>x.notes);
- const b=record?.bytes, params=parameters(t);
- const kept=!!(t.keptSound||song.keptSoundTracks?.includes(i));
- const modified=!!b&&(!!t.nativeDesign?.changes?.some(x=>x.after===b[28+x.id*2]*256+b[29+x.id*2]&&x.before!==x.after)
+ const b=record?.bytes??t.presetBytes;
+ t={...t,presetBytes:b,machine:record?.machine??t.machine};
+ const params=parameters(t),origin=soundOrigin(t);
+ const kept=origin?origin.kind==='current':!!(t.keptSound||song.keptSoundTracks?.includes(i));
+ const modified=origin?origin.changed===true:!!b&&(!!t.nativeDesign?.changes?.some(x=>x.after===b[28+x.id*2]*256+b[29+x.id*2]&&x.before!==x.after)
   ||!!t.nativeDesign?.byteChanges?.some(x=>x.after===b[x.offset]&&x.before!==x.after));
  const manual=t.presetSelection?.reason==='Manual role override';
- const source=kept?'Kept sound':t.recipe?'Generated sound':!b?'Unassigned':modified?'Modified preset':
+ const source=origin?origin.label:kept?'Kept sound':t.recipe?'Generated sound':!b?'Unassigned':modified?'Modified preset':
   manual?'Manual override':song.soundSource==='captured'?'Captured preset':t.presetMigration?'Migrated preset':'Unchanged preset';
- const arpState=arp(t,events,!!song.arpPlan&&i===12);
- const playMode=({0:'POLY',2:'MONO',3:'MONO LEGATO'})[b?.[324]]??null;
- const glide=t.machine==='Wavetone'&&playMode==='MONO LEGATO'&&b[326]===100&&b[327]===2&&b[328]===0&&
-  b[329]===1&&b[330]===0&&params.some(x=>x.id===99&&x.value===64)?true:null;
+ const arpState=arp(t,events,i===12&&(song.arpInputTrack===12||!!song.arpPlan));
+ const playMode=play(b),glide=setup(b).glide?true:null;
  const voices=rows.map(x=>x.voice);
  const sameVoice=voices.every(x=>JSON.stringify(x)===JSON.stringify(voices[0]));
- return {i,name:t.name,machine:record?.machine??t.machine,presetName:record?.name??t.presetName??null,
+ return {i,name:t.name,machine:t.unused?'—':record?.machine??t.machine,presetName:t.unused?null:record?.name??t.presetName??null,
   active,muted:muted.includes(i),source,kept,modified,selectedKeep:!!context.keptTracks?.includes(i),
-  changed:context.changedTracks?.includes(i)??null,sequence:!active?'Inactive':song.soundSourceSwap?'Retained sequence':'Generated sequence',
+  origin,changed:context.changedTracks?.includes(i)??null,sequence:!active?'Inactive':
+   (t.sequenceOrigin?t.sequenceOrigin==='retained':song.soundSourceSwap)?'Retained sequence':'Generated sequence',
   voice:sameVoice?voices[0]:null,arp:arpState,parameters:params,playMode,glide,filter:b?.[245]===1?'Lowpass 4':null};
 }
 
@@ -174,11 +217,13 @@ function project(song,context={}){
  const bank=Number.isInteger(context.bank)&&context.bank>=0&&context.bank<8?context.bank:0;
  const muted=[...new Set(context.muted||[])], slots=N.destinationSlots(bank), warnings=[];
  const count=song.tracks.filter(t=>t.presetBytes).length;
- check(count===0||count===16,'incomplete native kit');
+ const drafting=song.tracks.every(t=>t.presetBytes||t.soundOrigin?.kind==='unused'||
+  (soundOrigin(t)?.root==='scratch'&&t.recipe));
+ check(count===16||drafting||(count===0&&!song.tracks.some(t=>t.soundOrigin)),'incomplete native kit');
  const serialized=count===16;
  const layout=serialized?B.preset(song.tracks[0].presetBytes).version+1:null;
  if(serialized)check([3,4].includes(layout),'unsupported kit format');
- else warnings.push('Draft only. The sequencer uses projected timing and the sound records have not been materialized.');
+ else warnings.push('Draft only. The sequencer uses projected timing. Some or all sound records still need initialization.');
  let records;
  const patterns=song.sections.map((s,k)=>{
   const slot=slots[k],name=N.bank(slot),active=N.activeTracks(song,k,muted);
@@ -201,7 +246,7 @@ function project(song,context={}){
   }
   const v=p&&view(p), steps=v?v.getUint16(88808):song.steps;
   check(steps===song.steps&&steps>=1&&steps<=128,'invalid pattern length');
-  const base=song.soundSource==='captured'?song.capturedMix?.levels:song.mixLevels;
+  const base=(song.soundSource==='captured'||song.retainCapturedMix===true)?song.capturedMix?.levels:song.mixLevels;
   const levels=song.tracks.map((_,i)=>{
    if(!active.has(i))return 0;
    if(base==null&&!matched)return null;
@@ -210,13 +255,14 @@ function project(song,context={}){
   const tracks=song.tracks.map((t,i)=>{
    const data=active.has(i)?s.notes?.[i]||t.notes:[];
    const notes=data.map(planned).sort((a,b)=>a.step-b.step);
-   const lanes=data.length&&(serialized||t.recipe)?N.planLocks(t,song,k,i,data):[];
+   const lanes=data.length&&(t.presetBytes||t.recipe)?N.planLocks(t,song,k,i,data):[];
    const locks=lanes.filter(l=>l.values.length).map(({id,name,values})=>({id,name,
     values:values.map(x=>({step:x.step,value:x.value})).sort((a,b)=>a.step-b.step)}));
    return {i,active:active.has(i),level:levels[i],notes,locks,voice:voice(t,p,i,matched)};
   });
   if(p)decodeSequence(p,tracks,steps);
-  for(const t of tracks)t.arp=arp(song.tracks[t.i],t.notes,!!song.arpPlan&&t.i===12);
+  for(const t of tracks)t.arp=arp(records?.[t.i]?{presetBytes:records[t.i].bytes}:song.tracks[t.i],t.notes,
+   t.i===12&&(song.arpInputTrack===12||!!song.arpPlan));
   const fx=fxValues(song,k,muted,p,matched), comp=compressor(song,k,p,levels,matched,muted);
   return {k,slot:name,name:s.name,loops:s.loops,steps,bpm:v?v.getUint32(88804)/120:song.bpm,swing:p?p[88812]:song.swing,
    verified,matched,tracks,fx,compressor:comp};
@@ -224,6 +270,6 @@ function project(song,context={}){
  const tracks=song.tracks.map((t,i)=>describe(t,i,song,context,patterns,records?.[i],muted));
  return {serialized,bank,muted,warnings,tracks,patterns};
 }
-root.SongState={project,gate,parameters,arp};
+root.SongState={project,gate,parameters,arp,soundOrigin};
 if(typeof module!=='undefined')module.exports=root.SongState;
 })(typeof window!=='undefined'?window:globalThis);

@@ -575,7 +575,7 @@ function apply(song,{designed=true,overrides={},pool=[]}={}){const p=profiles[so
    target.nativeDesign.protectedIds=[...new Set(protectedIds)];
    if(i!==0)target.nativeDesign.why+=' Protected controls retain their source settings. Check the panel before auditioning.';
   }
-  if(base!==target){target.presetMigration=base.presetMigration?{...base.presetMigration}:undefined;target.presetSelection={role:'rumble',reason:why,rumbleSubstitute:false};song.presetSelection.tracks[i]=target.presetSelection;const name='TTW 09 RUMBLE';b.fill(0,12,28);b.splice(12,name.length,...new TextEncoder().encode(name));target.presetName=name;}}
+  if(base!==target){target.presetMigration=base.presetMigration?{...base.presetMigration}:undefined;target.presetSelection={role:'rumble',reason:why,rumbleSubstitute:false};song.presetSelection.tracks[i]=target.presetSelection;const name='TTW 09 RUMBLE';target.nativeDesign.originalNameBytes=b.slice(12,28);b.fill(0,12,28);b.splice(12,name.length,...new TextEncoder().encode(name));target.presetName=name;}}
  if(designed){
   // Manual overrides remain untouched in either mode. Native/converted seeds use the same byte guard.
   if(!overrides[0]&&song.genre==='Acid Techno')compactKick(song,edit,rng,acidKicks);

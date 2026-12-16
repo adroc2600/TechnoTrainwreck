@@ -1,0 +1,209 @@
+"""Offline Chromium regression. Synthetic patterns and an in-memory MIDI port only."""
+import base64
+import os
+from pathlib import Path
+import re
+import shutil
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent
+BOOT = r"""
+window.testStore = {};
+Object.defineProperty(window, 'localStorage', {value: {
+ getItem: k => testStore[k] ?? null,
+ setItem: (k,v) => {testStore[k]=String(v)},
+ removeItem: k => {delete testStore[k]}
+}});
+window.mock = {reads:[], writes:[], patterns:new Map(), allow:false};
+mock.pattern = function(slot,saved=false){
+ const p=new Uint8Array(99840),v=new DataView(p.buffer);
+ v.setUint32(0,4);v.setUint32(89088,0xbeefbace);v.setUint32(89092,4);
+ p[88816]=slot;p.fill(255,18996,68148);
+ for(let q=68148;q<88788;q+=258)p[q]=p[q+1]=255;
+ for(let i=0;i<16;i++){
+  const o=89148+359*i;
+  v.setUint32(o,0xbeefbace);v.setUint32(o+4,3);v.setUint32(o+355,0xbacef00c);
+  p.set(new TextEncoder().encode((saved?'SOURCE ':'PRESET ')+(i+1)),o+12);
+  p[o+244]=saved&&i===3?1:i%4;
+  v.setUint16(89088+28+i*2,80-i,true);p.set([0,129,0],99353+i*5);
+  if(saved){p[o+80]=slot;p[o+70]=13+i;}
+ }
+ if(saved){
+  p.set([2,1,19],99353+3*5);
+  // Tempo, a remote trig and lock, and compressor settings must stay behind.
+  v.setUint32(88804,201*120);p[5+3*1187]=1;p.set([3,0,95,100,14,0],18996);
+  p.set([74,3,13,0],68148);p[89088+ForgeNative.SC.mix]=17;
+ }
+ return p;
+};
+mock.file=(slot,saved)=>{
+ const bytes=ForgeNative.frame(80,slot,mock.pattern(slot,saved));
+ let binary='';
+ for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.slice(i,i+8192));
+ return btoa(binary);
+};
+const fakeInput={id:'in',name:'Digitone II',state:'connected',open:async()=>{}};
+const fakeOutput={id:'out',name:'Digitone II',state:'connected',open:async()=>{},clear:()=>{},
+ send(raw){
+  if(raw[0]!==240)return;
+  const slot=raw[9];
+  mock.writes.push(slot);
+  if(!mock.allow||raw[6]!==80||slot<16||slot>21)throw Error('Unexpected mock SysEx send');
+  mock.patterns.set(slot,ForgeNative.parse(raw,slot));
+ }};
+Object.defineProperty(navigator,'requestMIDIAccess',{value:async()=>({
+ inputs:new Map([['in',fakeInput]]),outputs:new Map([['out',fakeOutput]])
+})});
+"""
+DEVICE = """
+ForgeNative.Device.prototype.identity=async()=>({version:'1.12',build:'0062'});
+ForgeNative.Device.prototype.read=async function(slot){
+ mock.reads.push(slot);
+ const raw=ForgeNative.frame(80,slot,mock.patterns.get(slot)||mock.pattern(slot));
+ return {raw,payload:ForgeNative.parse(raw,slot)};
+};
+"""
+
+
+def inline(match):
+    name = match[1].split('?')[0]
+    code = (ROOT/name).read_text()
+    if name == 'native.js':
+        code += DEVICE  # Exercise the production Device.write and exact read-back check.
+    if name == 'native-ui.js':
+        code = "document.getElementById('soundSource').value='scratch';\n" + code
+    return '<script>' + code.replace('</script>', '<\\/script>') + '</script>'
+
+
+html = re.sub(r'<script src="([^"]+)"></script>', inline, (ROOT/'index.html').read_text())
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv('TRAINWRECK_CHROMIUM') or
+                                 shutil.which('chromium') or None, args=['--no-sandbox'])
+    page = browser.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('dialog', lambda dialog: dialog.accept())
+    page.route('**/*', lambda route: route.abort())
+    page.set_content('<script>'+BOOT+'</script>'+html, wait_until='load')
+    loc = page.locator
+    js = page.evaluate
+    wait = page.wait_for_function
+    wait("document.getElementById('nativeIdentity').textContent.includes('DNII 1.12') && !document.getElementById('generate').disabled")
+
+    def import_pattern(kind, slot):
+        encoded = js("([slot,saved])=>mock.file(slot,saved)", [slot, kind == 'kit'])
+        loc('#'+kind+'File').set_input_files({
+            'name': kind+'.syx', 'mimeType': 'application/octet-stream',
+            'buffer': base64.b64decode(encoded)
+        })
+        wait("!document.getElementById('generate').disabled && !document.getElementById('"+kind+"File').files.length")
+
+    def patch(i):
+        return js('i=>JSON.stringify([song.tracks[i].presetBytes,song.tracks[i].voiceUnison])', i)
+
+    def sequence(i):
+        return js('i=>JSON.stringify(song.sections.map(s=>[s.tracks.includes(i),s.notes[i]]))', i)
+
+    loc('#soundSource').select_option('scratch')
+    loc('#genre').select_option('Acid Techno')
+    loc('#generate').click()
+    assert js("song.soundSource==='scratch' && song.tracks.every(t=>t.recipe&&!t.presetBytes)")
+    assert not js("window.ForgePersonalLibrary?.length||mock.reads.length||mock.writes.length")
+    loc('#quickUpload').click()
+    assert 'blocked' in loc('#operationStatus').inner_text().lower()
+    draft = js("JSON.stringify([song.seed,song.sections.map(s=>s.notes),song.tracks.map(t=>t.recipe)])")
+    file = {'name':'draft.json','mimeType':'application/json','buffer':js('JSON.stringify(song)').encode()}
+    loc('#file').set_input_files(file)
+    wait("!document.getElementById('file').files.length")
+    assert loc('#status').inner_text()=='Song loaded.',loc('#status').inner_text()
+    import_pattern('init', 0)  # A01 intentionally overlaps the default destination.
+    loc('#initDetails').evaluate('e=>e.open=true')
+    loc('#bindDraft').click()
+    wait("song.tracks.every(t=>t.presetBytes?.length===359 && t.soundOrigin.initialized)")
+    assert js("JSON.stringify([song.seed,song.sections.map(s=>s.notes),song.tracks.map(t=>t.recipe)])") == draft
+    loc('#quickUpload').click()
+    assert 'outside the source' in loc('#operationStatus').inner_text()
+    assert js("mock.writes.length===0 && mock.reads.length===0")
+    loc('#destinationBank').select_option('1')
+    kick, seed = patch(0), js('song.seed')
+    loc('#keepSound0').check()
+    loc('#generate').click()
+    assert js('song.seed') != seed and patch(0) == kick
+    assert loc('#keepSound0').is_checked()
+
+    loc('#soundSource').select_option('hybrid')
+    loc('#sourceDetails').evaluate('e=>e.open=true')
+    loc('#partSource7').select_option('pattern')
+    import_pattern('kit', 126)
+    loc('#partSlot7').fill('H15')
+    loc('#partTrack7').select_option('4')
+    prior = sequence(7)
+    others = [patch(i) for i in range(16) if i != 7]
+    loc('#regenSound7').click()
+    assert js("""song.tracks[7].soundOrigin.slot==='H15' && song.tracks[7].soundOrigin.sourceTrack===4 &&
+      song.tracks[7].presetBytes.every((x,i)=>x===mock.pattern(126,true)[89148+3*359+i])""")
+    assert sequence(7) == prior and [patch(i) for i in range(16) if i != 7] == others
+    bass = patch(7)
+    loc('#partSlot7').fill('G02')
+    untouched = js('JSON.stringify(song)')
+    loc('#regenSound7').click()
+    assert 'T08' in loc('#sourceFeedback').inner_text() and 'G02' in loc('#sourceFeedback').inner_text()
+    assert js('JSON.stringify(song)') == untouched
+    assert loc('#uploadPalette').is_disabled()
+    loc('#partSlot7').fill('H15')
+    for amount in ['subtle', 'redesign', 'preserve']:
+        loc('#partAmount7').select_option(amount)
+        loc('#regenSound7').click()
+        assert sequence(7) == prior
+        assert (patch(7) == bass) == (amount == 'preserve')
+        assert js('song.tracks[7].soundOrigin.amount') == amount
+        assert js('song.tracks[7].soundOrigin.originalBytes.every((x,i)=>x===mock.pattern(126,true)[89148+3*359+i])')
+    loc('#keepSound7').check()
+    loc('#keepSequence7').check()
+    before = js('JSON.stringify(song)')
+    loc('#regenBoth7').click()
+    assert js('JSON.stringify(song)') == before
+    loc('#keepSequence7').uncheck()
+    # A distinct edited velocity prevents coincidental matches on a repeated seed.
+    js('song.sections.find(s=>s.notes[7].length).notes[7][0].vel=2')
+    prior = sequence(7)
+    rest = [sequence(i) for i in range(16) if i != 7]
+    loc('#regenSequence7').click()
+    assert patch(7) == bass and sequence(7) != prior
+    assert [sequence(i) for i in range(16) if i != 7] == rest
+    loc('#partSource15').select_option('unused')
+    loc('#regenBoth15').click()
+    assert js("song.tracks[15].unused && song.sections.every(s=>!s.tracks.includes(15)&&!s.notes[15].length)")
+    assert patch(7) == bass and patch(0) == kick
+    assert js("!mock.writes.length && !mock.reads.length")
+
+    loc('#fastVerify').check()
+    snapshot = js('JSON.stringify(song)')
+    js('mock.allow=true')
+    loc('#quickUpload').click()
+    wait("document.getElementById('operationStatus').textContent.includes('Verified 6/6')", timeout=30000)
+    assert js('mock.writes') == list(range(16,22))
+    assert js('mock.reads') == list(range(16,22))*2
+    assert js('JSON.stringify(song)') == snapshot
+    assert js("""[...mock.patterns.entries()].every(([slot,p])=>{
+      const u=ForgeNative.readVoice(p,7), c=ForgeNative.readCompressor(p);
+      return u.enabled && u.amount===2 && u.allocation===2 && u.spread===19 &&
+       song.tracks[7].presetBytes.every((x,i)=>p[89148+7*359+i]===x) &&
+       new DataView(p.buffer).getUint32(88804)===song.bpm*120 && c.mix!==17 && !c.levels[15] &&
+       !ForgeNative.readVoice(p,15).enabled && !ForgeNative.readVoice(p,15).allocation &&
+       Array.from({length:128},(_,j)=>j).every(j=>!(p[5+15*1187+j*2]&1)) &&
+       ForgeNative.verify(p,ForgeNative.build(mock.pattern(slot),ForgeLibrary.makeKit(mock.pattern(slot),song),song,slot-16,slot));
+    })""")
+    # Reopen the exact local snapshot without depending on a hardware capture.
+    js('mock.allow=false')
+    loc('#file').set_input_files({'name': 'hybrid.json', 'mimeType': 'application/json', 'buffer': snapshot.encode()})
+    wait("!document.getElementById('file').files.length")
+    assert loc('#status').inner_text()=='Song loaded.',loc('#status').inner_text()
+    assert loc('#soundSource').input_value()=='hybrid' and loc('#partSource7').input_value()=='pattern'
+    assert loc('#partTrack7').input_value()=='4' and loc('#partSlot7').input_value()=='H15'
+    assert loc('#partSource15').input_value()=='unused' and js('JSON.stringify(song)')==snapshot
+    assert not loc('#keepSound7').is_checked()
+    assert js('mock.writes.length')==6
+    assert not errors, errors
+    print('PASS offline scratch draft and binding, protected source, hybrid T04 to T08, locks, unused T16 and six exact simulated uploads.')
+    browser.close()

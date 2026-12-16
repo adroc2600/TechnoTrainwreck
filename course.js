@@ -42,6 +42,10 @@ const ids=p=>p.tracks.filter(t=>t.active).map(t=>t.i);
 const showRange=ns=>ns.length?Math.min(...ns)+'–'+Math.max(...ns):'—';
 const lockCount=t=>t.locks.reduce((n,l)=>n+l.values.length,0);
 const voice=t=>!t.voice?'Inherited / check kit':t.voice.enabled?t.voice.amount+' voices · spread '+t.voice.spread:'Unison off';
+const from=t=>['scratch','pattern'].includes(t.origin?.root)?
+ [t.origin.slot,Number.isInteger(t.origin.sourceTrack)?'T'+String(t.origin.sourceTrack).padStart(2,'0'):''].filter(Boolean).join(' '):'';
+const provenance=t=>t.origin?.kind==='unused'?t.source:[t.source,from(t),t.origin?.name&&t.origin.name!==t.presetName?t.origin.name:'',t.presetName||'Unnamed'].filter(Boolean).join(' · ');
+const originName={scratch:'Synthesized from scratch',library:'Library preset',pattern:'Saved pattern',current:'Current sound',unused:'Unused'};
 const words=(arr,empty='None')=>arr.length?arr.join(', '):empty;
 const format=depth=>({quick:'Quick Reference',detailed:'Detailed Production Guide',full:'Full Educational Masterclass'})[depth];
 function render(song,s,context,parts,{e,tr,table,note}){
@@ -74,7 +78,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
  const degree=p=>{const j=scale.indexOf((p-tonic+12)%12);return tonic<0||!scale.length?'—':j<0?'outside':j+1;};
  const patterns=()=>table(['Pattern','Use','Steps × repeats','Tracks','Trigs','Locks','Transfer'],P.map(p=>[p.slot,p.name,p.steps+' × '+p.loops,words(ids(p).map(tr),'Silent'),count(p),p.tracks.reduce((n,t)=>n+lockCount(t),0),p.verified?'Verified':context.failedSlot===p.slot?'Failed':'Unverified']));
  const inventory=()=>table(['Role','Source and sound','Machine','Sequence','Active slots','Voice setup','ARP setting'],T.map(t=>[
-  tr(t.i)+' '+t.name,t.source+' · '+(t.presetName||'Unnamed')+(t.changed===true?' · changed on last swap':t.changed===false?' · unchanged on last swap':'')+(t.selectedKeep?' · Keep Sound selected':''),t.machine,
+  tr(t.i)+' '+t.name,provenance(t)+(t.changed===true?' · changed on last swap':t.changed===false?' · unchanged on last swap':'')+(t.selectedKeep?' · Keep Sound selected':''),t.machine,
   t.muted?'Muted':t.active?t.sequence:'Unused',words(P.filter(p=>p.tracks[t.i].active).map(p=>p.slot),'—'),voice(t),t.arp.mode??'Unknown']));
  const levels=()=>table(['Track',...P.map(p=>p.slot),'AMP','Pan','Chorus','Delay','Reverb','Drive'],T.map(t=>[tr(t.i),...P.map(p=>p.tracks[t.i].level??'Inherited'),...[96,95,92,93,94,104].map(id=>visible(val(t,id)))]));
  function compressor(){
@@ -109,18 +113,103 @@ function render(song,s,context,parts,{e,tr,table,note}){
  function setting(t,ids){
   return words(t.parameters.filter(x=>ids.includes(x.id)).map(x=>x.name.replace(/ raw| index/g,'')+' '+visible(x.value)),'Check on device');
  }
+ function palette(){
+  if(!T.some(t=>t.origin))return '';
+  const rows=[...new Set(T.map(t=>t.source))].map(source=>{
+   const group=T.filter(t=>t.source===source);
+   return [source,group.length,words(group.filter(t=>t.active).map(t=>tr(t.i)),'Silent'),
+    words([...new Set(group.filter(t=>t.active).map(t=>t.machine))],'—')];
+  });
+  return `<h3>Sound palette · ${e(style.name)}</h3>${table(['Source','Tracks','Active parts','Active machines'],rows)}
+   <p>${e(style.drums)} ${e(style.low)} ${e(style.mix)}</p>
+   ${song.sourceBalance?`<p>Generation estimate · ${e(song.sourceBalance.reserved)} voices reserved. Peak demand before release tails · ${e(song.sourceBalance.peak)} voices.</p>
+   ${song.sourceBalance.notes.map(x=>`<aside>${e(x)}</aside>`).join('')}`:''}
+   ${quick?'':activeMachines.map(m=>`<p><b>${e(m)} · ${active.filter(t=>t.machine===m).map(t=>tr(t.i)).join(' / ')}</b> ${e(machines[m])}</p>`).join('')}`;
+ }
+ function baseline(t){
+  const o=t.origin;
+  if(!o)return 'Start with '+(t.presetName||'the original source')+' on '+t.machine+'.';
+  if(o.kind==='scratch')return 'Begin with an initialized '+t.machine+' sound. '+(o.initialized?
+   'Compare the available baseline before setting the generated controls.':'Initialization is pending. Treat the listed values as draft targets.');
+  if(o.kind==='current')return 'Start with a copy of the current '+t.machine+' sound '+(t.presetName||'')+'.';
+  return 'Start with a copy of '+[from(t),o.name||t.presetName||'the original sound',o.machine||t.machine].filter(Boolean).join(' · ')+'.';
+ }
+ function soundLesson(t,p){
+  if(!p)return '';
+  const patch=({
+   'FM Drum':[[33,34,35,53,54,55,56,57],
+    'Settle the tuned body first. The pitch sweep can give the beginning of the hit a separate perceived pitch. Noise adds broad energy around that attack. Listen for how the body outlasts the transient before adding drive.'],
+   'FM Tone':[[33,34,35,36,44,46,48,50],
+    'Read the algorithm on the panel to find which operators reach the output. Modulating a carrier produces sidebands spaced at multiples of the modulator frequency. Ratio choices set the spacing. Level and decay shape how quickly that extra brightness fades.'],
+   Wavetone:[[34,35,37,38,40,41,43,44,46,51],
+    'Check both oscillator levels before judging their tables. Phase distortion bends the waveform and can add harmonics for the filter to select. Drift can reveal beating when both oscillators contribute. Noise can mark a stroke even with the oscillators down.'],
+   Swarmer:[[34,35,36,37,39,40],
+    'Compare the central oscillator with the swarm. Detuning separates their frequencies so phases slip and reinforce at different times. Blend determines how much of that motion survives alongside the center pitch. Check in mono.']
+  })[t.machine];
+  const row=p.tracks[t.i],depths=[29,30,31].map(id=>val(t,id));
+  const lanes=row.locks.map(l=>{
+   const xs=l.values.map(v=>v.value);
+   return l.name+' on '+xs.length+' trigs, '+showRange(xs)+' against a base of '+visible(val(t,l.id));
+  });
+  const motion=depths.every(v=>v===64)?'All three mapped MOD depths are neutral.':
+   'Check MOD routing on the sound before attributing any movement to an LFO.';
+  const changes=lanes.length?' '+p.slot+' · '+lanes.join('. ')+'. Listen for the locked attacks against their neighbors. These are discrete step values.':
+   ' No locks in '+p.slot+'. Compare the velocity and envelope response across attacks.';
+  return `<p><b>SYN</b> · ${e(setting(t,patch[0]))}. ${e(patch[1])}</p>
+   <p><b>Movement</b> · ${e(motion+changes)} Depth 1 / 2 / 3 · ${depths.map(visible).join(' / ')}. See chapter 12 for the available MOD controls.</p>`;
+ }
+ function originWorksheet(t,p){
+  const o=t.origin;
+  if(!o||o.kind==='unused')return '';
+  const scratch=o.kind==='scratch',before=scratch?'Initialized value':o.kind==='current'?'Previous value':'Imported value';
+  const status=!o.materialized?'Draft targets only. There is no serialized sound to verify.':
+   scratch?'Generated settings are decoded from the final sound. The baseline is the available initialization record.':
+   o.changed===false?(o.nameChanged?'The name or its formatting changed. ':'Preserved exactly. ')+'No synthesis parameters were changed.':
+   o.changed?'The sound record changed. Compare the two columns before applying edits.':'Original comparison unavailable.';
+  const held=o.kind==='current'&&o.root!=='current'?'Previously sourced from '+originName[o.root]+'. ':'';
+  const changed=o.changed||scratch;
+  const why=[...new Set([o.reason,o.selection].filter(Boolean))].join(' ');
+  const settings=[['filter','FLTR · machine','Check the filter before matching cutoff and resonance.'],
+   ['play','Play mode','Compare overlapping gates for mono note priority or polyphonic sustain.'],
+   ['glide','Portamento','Check the transition between overlapping notes.'],
+   ['arp','ARP · mode','The switch and the presence of input notes determine whether the arp can play.'],
+   ['speed','ARP · speed','Sets spacing between generated attacks.'],['gate','ARP · length','Changes the space after each attack.'],
+   ['octaves','ARP · range','Sets the octave span of the figure.']];
+  const rows=settings.filter(([key])=>o.before[key]!=null||o.after[key]!=null)
+   .map(([key,name,why])=>[name,o.before[key]??'Check source',o.after[key]??'Check source',why]);
+  if(p){
+   const r=p.tracks[t.i],c=p.compressor;
+   rows.push(['Mixer · '+p.slot,o.originalLevel??'Unknown',r.level??'Inherited','Balance after AMP volume. Silent sections can set this to zero.'],
+    ['Voice setup',voice({voice:o.originalVoice}),voice(r),'Stacking voices costs polyphony. Allocation is separate from unison.'],
+    ['Voice allocation',o.originalVoice?.allocation??'Unknown',r.voice?.allocation??'Inherited','Check voice availability against the longest held chord.'],
+    ['Compressor · '+p.slot,'Shared',!c.known?'Inherited':c.tracks.includes(t.i)?'In group · mix '+c.mix:'Outside group','Compare the direct signal with the return path in chapter 18.']);
+  }
+  return `<p><b>${e(provenance(t))}</b> · ${e(o.machine||t.machine)}. ${e(held)}${e(status)} ${o.amount?'Requested treatment · '+e(o.amount)+'.':''}</p>
+   <p>${e(why)} ${e(t.i<7?style.drums:[7,8].includes(t.i)?style.low:style.harmony)}</p>
+   <p>${e(baseline(t))} ${changed?'Work through SYN, FLTR, AMP, FX and MOD. Set the machine and modes first. Use the native units column for each control and leave retained values in place.':'Use the worksheet to check the retained sound.'}
+   ${scratch&&o.machine&&o.machine!==t.machine?'The initialization record uses a different machine. Its SYN values are not comparable.':''}
+   Unmapped settings and panel labels require the source or a device check. Shared returns and the sequence are separate from the sound.</p>
+   ${soundLesson(t,p)}
+   ${rows.length?table(['Setup',before,o.materialized?'Final':'Draft','Interaction'],rows):''}`;
+ }
  function program(t){
   const p=first(t.i), original=song.tracks[t.i];
+  if(t.origin?.kind==='unused')return `<section class="track" id="track${t.i+1}"><h3>${mark(t.i)} · Unused track</h3><p>No active sound, trigs or locks. The kit reserves this position at zero mixer level.</p></section>`;
   const changed=t.parameters.filter(x=>x.changed), preset=original.presetSelection;
   const row=x=>[Controls.page(x.id),x.name.replace(/ raw/g,''),visible(x.value),x.changed?(t.kept?'Kept edit from ':'Changed from ')+(x.before==null?'unknown':visible(x.before)):x.generated?'Recipe':'Retained',Controls.explain(x,t)];
   const fields=t.parameters.filter(x=>x.changed||x.generated),other=t.parameters.filter(x=>!x.changed&&!x.generated);
-  const list=xs=>table(['Page','Setting','Native units','Origin','What to listen for'],xs.map(row));
+  const o=t.origin;
+  const list=xs=>!o?table(['Page','Setting','Native units','Origin','What to listen for'],xs.map(row)):
+   table(['Page',o.kind==='scratch'?'Initialized value':'Original value','Setting',o.materialized?'Final · Native units':'Draft · Native units','Origin','Function and expected result','Design and listening rationale'],
+    xs.map(x=>[Controls.page(x.id),x.before??'Check source',x.name.replace(/ raw/g,''),x.value,
+     x.changed?'Modified':x.generated?'Generated':x.before==null?'Decoded':'Preserved',Controls.explain(x,t),Controls.rationale(x,t)]));
   return `<section class="track" id="track${t.i+1}"><h3>${mark(t.i)} / ${e(t.machine)}</h3>
    <p>${e(t.presetName||'Unassigned sound')} · ${e(t.source)} · ${p?'first study slot '+p.slot:'no active trigs'}. ${original.presetMigration?'A keyboard-layout migration was applied. ':''}${preset?.rumbleSubstitute?'T09 is a low-end substitute. Check it in isolation.':''}</p>
-   ${p?`<p>${roles[t.i]} ${e(machines[t.machine]||'Check the source machine.')} ${e(original.nativeDesign?.why||'For retained controls the notes below explain function. Original designer intent is unknown.')}</p>`:''}
+   ${originWorksheet(t,p)}
+   ${p?`<p>${roles[t.i]} ${o?'':e(machines[t.machine]||'Check the source machine.')} ${o?'':e(original.nativeDesign?.why||'For retained controls the notes below explain function. Original designer intent is unknown.')}</p>`:''}
    ${changed.length?'<h4>Native recipe adjustments</h4>':''}
    ${fields.length?detail(fields.length+' programmed controls',list(fields)):''}
-   ${other.length?detail(other.length+' retained controls · inspect on the source',list(other)):''}
+   ${other.length?detail(other.length+(o?' additional mapped controls':' retained controls · inspect on the source'),list(other)):''}
    ${parts.charts?.[t.i]||''}
    <a href="#chapter-3">Track index</a></section>`;
  }
@@ -131,7 +220,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
   const syn=t.parameters.filter(x=>x.id>=33&&x.id<=72).sort((a,b)=>Number(b.changed)-Number(a.changed)).slice(0,5).map(x=>x.id);
   const amp=val(t,97)===0?[87,88,89]:val(t,97)===1?[87,89,90,91]:[87,89];
   return `<article id="lab-${t.i}"><h3>Guided hardware laboratory · ${mark(t.i)}</h3>
-  <ol><li>On a copy of ${p.slot}, select ${tr(t.i)} with TRK + TRIG ${t.i+1}. Start with ${e(t.presetName||'the original source')} on ${e(t.machine)}. ${roles[t.i]} Use the <a href="#track${t.i+1}">complete worksheet</a> for all known settings and their origin. Preserve any unlisted settings.</li>
+  <ol><li>On a copy of ${p.slot}, select ${tr(t.i)} with TRK + TRIG ${t.i+1}. ${e(baseline(t))} ${roles[t.i]} Use the <a href="#track${t.i+1}">complete worksheet</a> for all known settings and their origin. Preserve any unlisted settings.</li>
   <li>On SYN, compare ${e(setting(t,syn))}. ${e(machines[t.machine]||'Check the source.')} Do not translate an unconfirmed enum by ear into a number.</li>
   <li>On FLTR check ${e(t.filter||'the original type')} and ${e(setting(t,[74,75,76,78,79,80,81]))}. On AMP check ${e(setting(t,amp))}. Listen for whether the brightness or the level dies away first.</li>
   <li>Use GRID RECORDING. Start at step ${n.step+1} with ${n.pitches.map(note).join(' + ')}, velocity ${n.vel}, gate ${n.len} sixteenths and offset ${n.ticks} ticks. Copy the remaining <a href="#pattern-${p.k}">events and locks</a>. ${l?'Hold step '+(event.step+1)+' and set '+e(l.name)+' to '+event.value+'. Compare the next unlocked attack.':'Leave the steps free of parameter locks for this part.'} ${e(r.arp.type)}.</li>
@@ -154,6 +243,40 @@ function render(song,s,context,parts,{e,tr,table,note}){
   <p>${effectsChanged.length?'Shared effects with a setting change · '+e(words(effectsChanged)):'The mapped shared effects stay the same'}. FX bus routing ${a.compressor.wet===b.compressor.wet?'has no observed change':'changes'}. Sound records are shared across the planned patterns. Check tails separately.</p>
   ${Fig.comparison(s,b.k)}
   ${detail('Compare retained layers',table(['Track','Same pitch + step','Removed starts','Added starts','Repitched steps','Velocity, gate or timing changes','Locks','Level'],delta))}`;
+ }
+ function comparisons(t,r){
+  if(!t.origin)return '';
+  const rows=[];
+  function compare(id,less,more,use){
+   const x=t.parameters.find(x=>x.id===id);
+   if(!x||!Number.isFinite(x.value)||x.value<0||x.value>127||r.locks.some(l=>l.id===id))return;
+   const lower=x.value>=16;
+   rows.push([Controls.page(id)+' · '+x.name.replace(/ raw/g,''),x.value,Math.round(x.value)+(lower?-12:12),lower?less:more,use]);
+  }
+  if(t.machine==='FM Drum'){
+   compare(35,'Less pitch travel separates the tuned body from the transient.','Greater pitch travel makes the descent easier to hear.','Compare the impact against a short bass note.');
+   compare(56,'Earlier body decay clears the next attack.','Slower body decay sustains more pitch.','Choose the space between kick and bass.');
+   compare(54,'A quieter noise layer exposes the tuned body.','More noise lifts the unpitched edge.','Bring a stroke forward without retuning it.');
+  }else if(t.machine==='FM Tone'){
+   compare(46,'Less A signal can reduce modulation depth or the audible operator level.','More A signal can add sidebands or a louder operator.','Compare clarity against the bass. Check the algorithm first.');
+   compare(44,'A reaches its end level sooner, concentrating any spectral change near the attack.','A takes longer to settle. Depth changes can linger into the body.','Separate the initial strike from the sustain.');
+  }else if(t.machine==='Wavetone'){
+   compare(37,'Less phase distortion can simplify the spectrum.','A stronger phase bend can add partials for the filter.','Check oscillator 1 level, then listen for a more legible hook.');
+   compare(44,'A quieter second oscillator exposes oscillator 1.','More of oscillator 2 reveals its tuning against oscillator 1.','Check thickness against a neighboring chord.');
+  }else if(t.machine==='Swarmer'){
+   compare(34,'Closer tuning slows beating between the oscillators.','Wider separation can make the beating faster.','Check held tones in mono with the swarm audible.');
+   compare(37,'Less swarm blend exposes the central pitch.','More swarm blend emphasizes detuned voices.','Compare the stability of a long background note.');
+  }
+  compare(89,'A shorter fall can create more space between attacks.','A longer fall can join neighboring notes.','Match the decay to the groove with sustain below maximum.');
+  compare(87,'A faster rise restores the leading edge.','A slower rise can soften the beginning of the note.','Keep the onset clear of the other drum attacks.');
+  compare(75,'A lower peak smooths the filter boundary.','A stronger peak can emphasize harmonics near the cutoff.','Compare a clearer pitched figure with a more resonant accent.');
+  compare(104,'A weaker nonlinear stage can keep the transient clean.','More drive can add overtones and raise apparent level.','Match loudness before judging definition in a dense passage.');
+  compare(94,'Less input to the reverb brings the dry hit forward.','More input to the reverb can extend the sound after the gate.','Try this in a breakdown with the shared return audible.');
+  compare(93,'A smaller delay send leaves the dry rhythm clearer.','A higher send feeds louder echoes into the gaps.','Check the shared delay level, then compare syncopation.');
+  compare(95,'The dry sound moves left.','The dry sound moves right.','Separate overlapping details in stereo, then check mono.');
+  if(!rows.length)return '';
+  return detail('Listening trials · suggested alternatives',table(['Control',t.origin.materialized?'Programmed':'Draft','Try instead','Expected change and cause','When to try it'],
+   rows.slice(0,t.origin.root==='scratch'?6:3)));
  }
  function experiment(t){
   const p=first(t.i),r=p.tracks[t.i], hit=r.notes.reduce((a,b)=>a.vel>b.vel?a:b);
@@ -181,7 +304,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
    change=`Hold step ${hit.step+1} and change TRIG velocity from ${hit.vel} to ${newVel}. Keep ${hit.pitches.map(note).join('/')} and the ${hit.len}-step gate.`;
    listen='Compare the prominence of this onset with its neighbors. If little changes, inspect the source velocity response before editing its volume.';
   }
-  return `<article><h3>${mark(t.i)} · ${p.slot} · ${e(t.machine)}</h3><p>${change} ${listen} ${roles[t.i]} Use FUNC + NO to return to the temporary save made before this trial.</p></article>`;
+  return `<article id="trials-${t.i}"><h3>${mark(t.i)} · ${p.slot} · ${e(t.machine)}</h3><p>${change} ${listen} ${roles[t.i]} Use FUNC + NO to return to the temporary save made before this trial.</p>${comparisons(t,r)}</article>`;
  }
  const activeMachines=[...new Set(active.map(t=>t.machine))];
  const roleTable=()=>table(['Part','Relationship to the others','Gate range','Velocity range'],active.map(t=>{
@@ -194,7 +317,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
  const build=[
  ()=>`${parts.intro}<p>Label listening suggestions · ${e(style.labels)}. Compare releases across years before treating the boundaries as fixed. ${links(style.sources)}</p>
    <p><b>For this study</b> · ${e(style.rhythm)} ${e(style.transition)} ${e(style.mix)}</p><aside>${e(style.failure)} ${e(style.evidence)}</aside>`,
- ()=>`${info}${quick?'':parts.overview}
+ ()=>`${info}${palette()}${quick?'':parts.overview}
    <p>Four quarter-note beats per bar, sixteen sixteenth-note steps. ${P.length} pattern slots and ${active.length} tracks with written input. Machines in use · ${e(words(activeMachines))}. ${comparison?'This is a matched Groove comparison. Keep levels constant across slots.':'Use the pattern names and repeats below as a performance plan.'}</p>
    <p>${song.bpm} BPM sits ${song.bpm>=style.range[0]&&song.bpm<=style.range[1]?'within':'outside'} the working range ${style.range.join('–')} BPM. A sixteenth takes about ${Math.round(15000/song.bpm)} ms. Check whether the shortest repeated gesture has time to separate. ${e(style.harmony)}</p>
    ${patterns()}${quick?'':parts.focus}`,
@@ -243,7 +366,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
   <li>${phrase?'In '+phrase.slot+' mute '+tr(hook)+' for one pass. Restore it at step '+(phrase.tracks[hook].notes[0].step+1)+' and listen to how the entrance redefines the pulse.':'The profile foreground is absent. Compare the most active layer with silence.'}</li>
   <li>Before the return, reduce a nonzero delay or reverb send listed in chapter 18. Bring it back over one pass. Listen for the first dry attack before the wash returns. Reload the temporary save.</li></ol>`,
  ()=>`<p>Work on a duplicate with monitoring low. Match the source first, then the mapped edits. Some fields are intentionally preserved and a complete reconstruction from an initialized sound may be impossible. See OS 1.12 §§9.6–7, 10.12 and 11–12. ${links('R27')}</p>${T.map(lab).join('')}`,
- ()=>`<p>For ${e(style.name)}, test this priority first. ${e(style.rhythm)} Start each trial with FUNC + YES on a disposable copy of the indicated pattern. Listen at matched level and restore before the next trial. ${links('R27')}</p>${(full?active:active.filter(t=>[0,7,hook,12].includes(t.i))).map(experiment).join('')}`,
+ ()=>`<p>For ${e(style.name)}, test this priority first. ${e(style.rhythm)} Start each trial with FUNC + YES on a disposable copy of the indicated pattern. Listen at matched level and restore before the next trial. ${links('R27')}</p>${(full?active:active.filter(t=>t.origin||[0,7,hook,12].includes(t.i))).map(experiment).join('')}`,
  ()=>`<p>${e(style.failure)} ${links(style.sources)}</p>
   <ul>${check.observations.map(x=>`<li>${e(x)}</li>`).join('')}</ul>
   <aside>${check.issues.length?'Review these observations before uploading.':'The structural checks raised no flags.'} Sound quality, headroom and stylistic credibility need listening.</aside>
@@ -254,7 +377,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
  ];
  const chapters=chosen.map(n=>`<section class="chapter" id="chapter-${n}"><a href="#contents" class="up">Contents ↑</a><span class="kicker">Chapter ${String(n).padStart(2,'0')}</span><h2>${titles[n-1]}</h2>${build[n-1]()}</section>`).join('');
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(title)} · ${format(depth)}</title><style>${css}${Fig.css}</style></head>
- <body><main><header><div class="kicker">Techno Trainwreck · 1.1.0 &nbsp; / &nbsp; Digitone II</div><h1>${e(title)}</h1><p>${format(depth)}</p>
+ <body><main><header><div class="kicker">Techno Trainwreck · 1.2.0 &nbsp; / &nbsp; Digitone II</div><h1>${e(title)}</h1><p>${format(depth)}</p>
  <div class="facts">${[song.bpm+' BPM',song.root+' '+(song.harmonyScale?.name||'tonal center'),song.bars+' bars',song.complexity+'% motion','Seed '+song.seed,active.length+' active tracks'].map(x=>`<b>${e(x)}</b>`).join('')}</div>
  <p>${e(status)}</p></header><nav id="contents"><h2>Contents</h2>
  <div class="toc">${chosen.map(n=>`<a href="#chapter-${n}"><b>${String(n).padStart(2,'0')}</b> ${titles[n-1]}</a>`).join('')}</div>

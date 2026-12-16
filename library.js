@@ -103,9 +103,17 @@ function coverage(library,overrides={},genre,designed=false){
 }
 function resolveOverrides(overrides,aliases){return Object.fromEntries(Object.entries(overrides).map(([i,k])=>[i,aliases.get(k)||k]))}
 function applyPresets(song,chosen,mode='library'){check(chosen.length===16,'Need 16 ordered sound records');song.soundSource=mode;delete song.designMethod;delete song.designVersion;delete song.transitionDesign;song.preservePresetSounds=true;delete song.rumbleDesign;delete song.soundDesignProfile;delete song.presetSelection; song.tracks.forEach((t,i)=>{let p=chosen[i];delete t.recipe;delete t.nativeDesign;delete t.melodicDesign;delete t.acidVoice;delete t.soundDesign;delete t.patchIntent;delete t.presetMigration;delete t.presetSelection;delete t.capturedVoice;delete t.nativeArp;delete t.voiceUnison; t.machine=p.machine;t.presetName=p.name;t.presetBytes=[...p.bytes];t.presetVersion=p.version;t.mod=0;if(p.migration)t.presetMigration={sourceVersion:p.sourceVersion,method:p.migration};});return song}
-function assign(song,library,version,overrides={},experimental=false,design=null){check([2,3].includes(version),'Unsupported destination preset version');let compat=compatibility(library,version,experimental),pool=compat.pool;overrides=resolveOverrides(overrides,compat.aliases);check(pool.length,'No upload-compatible usable presets (need v'+version+'). Scan factory/demo project kits; older unmatched records require hardware conversion.');let missing=coverage(pool,overrides,song.genre,design===true).filter(x=>!x.count);if(design===true&&song.genre==='Acid Techno'&&!overrides[2]&&missing.some(x=>x.name==='bass'))
- throw Error('No safely editable T08 Wavetone template. Import a compatible sound or select a manual T08 override.');
-check(!missing.length,'No safe role match for: '+missing.map(x=>x.name).join(', ')+'. Import more presets or select a role override.');let a=((song.soundSeed??song.seed)^0xa4c3b729)>>>0,r=()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296},used=new Set(),chosen=[];let bias=/Hard|Industrial/.test(song.genre)?[22,24,17]:/Dub|Minimal/.test(song.genre)?[23,24,26]:[16,26,25];let why=[];for(let i=0;i<16;i++){let [,tags,ms]=roles[i],names=namesFor(song.genre,i);let choices=roleChoices(pool,i,overrides,song.genre,design===true);if(design===false&&i!==10&&!overrides[i]){const noArp=choices.filter(p=>p.bytes[331]===0);if(noArp.length)choices=noArp;}let cs=choices.map(p=>{let named=names.includes(p.name),exact=patterns[i].test(p.name);let score=(named?45-names.indexOf(p.name)*2:0)+(exact?18:0)+(tags.some(t=>has(p,t))?12/(1+tags.findIndex(t=>has(p,t))):0)+3/(1+Math.max(0,ms.indexOf(machines.indexOf(p.machine))))+bias.filter(t=>has(p,t)).length*2+(used.has(p.name+'|'+p.machine)?-100:0)+r()*10+(design!==null&&!p.migration?12:0);
+function selectionRandom(seed){
+ let a=(seed^0xa4c3b729)>>>0;
+ return ()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296};
+}
+// Shared by whole-kit and per-track selection. Only whole-kit selection
+// requires a compatible candidate for every role.
+function chooseRole(pool,song,i,overrides,design,r,used){
+ const bias=/Hard|Industrial/.test(song.genre)?[22,24,17]:/Dub|Minimal/.test(song.genre)?[23,24,26]:[16,26,25];
+ let [,tags,ms]=roles[i],names=namesFor(song.genre,i);let choices=roleChoices(pool,i,overrides,song.genre,design===true);if(design===false&&i!==10&&!overrides[i]){const noArp=choices.filter(p=>p.bytes[331]===0);if(noArp.length)choices=noArp;}
+ check(choices.length,'No compatible '+roles[i][0]+' preset for T'+String(Layout.inverse[i]+1).padStart(2,'0')+(overrides[i]?' with this override.':' in this library.'));
+ let cs=choices.map(p=>{let named=names.includes(p.name),exact=patterns[i].test(p.name);let score=(named?45-names.indexOf(p.name)*2:0)+(exact?18:0)+(tags.some(t=>has(p,t))?12/(1+tags.findIndex(t=>has(p,t))):0)+3/(1+Math.max(0,ms.indexOf(machines.indexOf(p.machine))))+bias.filter(t=>has(p,t)).length*2+(used.has(p.name+'|'+p.machine)?-100:0)+r()*10+(design!==null&&!p.migration?12:0);
  // Closed and open hats have the same tag in many factory sounds. Prioritize explicit names.
  if(i===4&&/^(OH |ACO OH)|OPEN HAT|HH LONG/i.test(p.name))score-=60;if(i===5&&/^(CH |ACO CH|CLASSIC CH)|CLOSED HAT/i.test(p.name))score-=60;
  if(song.genre==='Acid Techno'&&i===2){if(/ACID|303/i.test(p.name))score+=80;if(p.machine==='Wavetone'&&design===true)score+=60;}
@@ -122,12 +130,37 @@ check(!missing.length,'No safe role match for: '+missing.map(x=>x.name).join(', 
  const prev=song.soundRerollPrevious?.[Layout.inverse[i]];
  if(prev&&!overrides[i]){const core=x=>x.p.bytes.slice(28,245).join(',');const different=shortlist.filter(x=>(x.p.name!==prev.seed||x.p.machine!==prev.machine)&&core(x)!==prev.timbre);const byName=shortlist.filter(x=>x.p.name!==prev.seed||x.p.machine!==prev.machine);const byCore=shortlist.filter(x=>core(x)!==prev.timbre);if(different.length)shortlist=different;else if(byCore.length)shortlist=byCore;else if(byName.length)shortlist=byName;}
  if(design===false&&prev){const cores=new Set();shortlist=shortlist.filter(x=>{const k=x.p.bytes.slice(28,355).join(',');if(cores.has(k))return false;cores.add(k);return true;});}
- let {p,named,exact}=(!overrides[i]&&design!==null&&shortlist.length?shortlist[Math.floor(r()*shortlist.length)]:cs[0]);used.add(p.name+'|'+p.machine);chosen.push(p);why.push({role:roles[i][0],reason:overrides[i]?'Manual role override':i===1&&!exact?'Named kick-tail / low-end candidate; NOT an auditioned rumble':named?'Genre-specific named candidate from the library':exact?'Role name match':'Role tag match',rumbleSubstitute:i===1&&!exact&&!(song.genre==='Acid Techno'&&overrides[i])});}applyPresets(song,chosen);song.presetSelection={genre:song.genre,experimental,tracks:why};song.tracks.forEach((t,i)=>{t.presetSelection=why[i]});(root.ForgeComposition||(typeof require==='function'?require('./composition'):null)).adaptPresets(song);return design===null?song:(root.ForgeTechnoDesign||(typeof require==='function'?require('./techno-design'):null)).apply(song,{designed:design,overrides,pool})}
+ let {p,named,exact}=(!overrides[i]&&design!==null&&shortlist.length?shortlist[Math.floor(r()*shortlist.length)]:cs[0]);
+ return {p,selection:{role:roles[i][0],reason:overrides[i]?'Manual role override':i===1&&!exact?'Named kick-tail / low-end candidate; NOT an auditioned rumble':named?'Genre-specific named candidate from the library':exact?'Role name match':'Role tag match',rumbleSubstitute:i===1&&!exact&&!(song.genre==='Acid Techno'&&overrides[i])}};
+}
+function selectSound(library,song,index,version,override,soundSeed,{experimental=false,designed=false,compat=null,used=new Set()}={}){
+ check([2,3].includes(version),'Unsupported destination preset version');
+ check(Number.isInteger(index)&&index>=0&&index<16,'Invalid destination track');
+ check(!override||typeof override==='string','Invalid preset override');
+ const i=Layout.order[index], {pool,aliases}=compat||compatibility(library,version,experimental);
+ const overrides=override?{[i]:aliases.get(override)||override}:{};
+ const r=selectionRandom((soundSeed??song.soundSeed??song.seed)^Math.imul(index,0x9e3779b9));
+ const {p,selection}=chooseRole(pool,song,i,overrides,designed,r,used);
+ const result=preset(p.bytes,version);
+ check(result.machine===p.machine&&result.name===p.name&&result.tags===p.tags,'Library preset metadata mismatch');
+ if(p.migration){result.sourceVersion=p.sourceVersion;result.migration=p.migration;}
+ used.add(result.name+'|'+result.machine);
+ return {...result,selection};
+}
+function assign(song,library,version,overrides={},experimental=false,design=null){check([2,3].includes(version),'Unsupported destination preset version');let compat=compatibility(library,version,experimental),pool=compat.pool;overrides=resolveOverrides(overrides,compat.aliases);check(pool.length,'No upload-compatible usable presets (need v'+version+'). Scan factory/demo project kits; older unmatched records require hardware conversion.');let missing=coverage(pool,overrides,song.genre,design===true).filter(x=>!x.count);if(design===true&&song.genre==='Acid Techno'&&!overrides[2]&&missing.some(x=>x.name==='bass'))
+ throw Error('No safely editable T08 Wavetone template. Import a compatible sound or select a manual T08 override.');
+check(!missing.length,'No safe role match for: '+missing.map(x=>x.name).join(', ')+'. Import more presets or select a role override.');
+ const r=selectionRandom(song.soundSeed??song.seed),used=new Set(),chosen=[],why=[];
+ for(let i=0;i<16;i++){
+  const {p,selection}=chooseRole(pool,song,i,overrides,design,r,used);
+  used.add(p.name+'|'+p.machine);chosen.push(p);why.push(selection);
+ }
+ applyPresets(song,chosen);song.presetSelection={genre:song.genre,experimental,tracks:why};song.tracks.forEach((t,i)=>{t.presetSelection=why[i]});(root.ForgeComposition||(typeof require==='function'?require('./composition'):null)).adaptPresets(song);return design===null?song:(root.ForgeTechnoDesign||(typeof require==='function'?require('./techno-design'):null)).apply(song,{designed:design,overrides,pool})}
 const capturedFX={...N.FX,...N.RUMBLE_FX};
 const validFX=b=>Array.isArray(b)&&b.length===2&&b.every(n=>Number.isInteger(n)&&n>=0&&n<=255);
 function captureKit(payload,version){N.validate(payload);check(dv(payload).getUint32(0)-1===version,'Kit firmware version differs');check(dv(payload).getUint16(99348)===0,'Kit must contain 16 audio tracks');let ps=Array.from({length:16},(_,i)=>{try{return preset(payload.slice(89148+i*359,89148+(i+1)*359),version)}catch(e){throw Error('T'+String(i+1).padStart(2,'0')+': '+e.message)}});let levels=Array.from({length:16},(_,i)=>dv(payload).getUint16(89088+28+2*i,true));check(levels.every(n=>n<=127),'Unrecognized kit level format');let fx={};for(let [k,off] of Object.entries(capturedFX)){fx[k]=Array.from(payload.slice(89088+off,89088+off+2))}return {version,presets:ps.map(p=>p.bytes),levels,fx};}
 function useCaptured(song,kit,version){check(kit&&kit.version===version&&kit.presets?.length===16,'No captured 16-track kit for this genre and firmware');let ps=kit.presets.map(b=>preset(b,version));check(kit.levels?.length===16&&kit.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=127),'Invalid captured levels');check(Object.keys(N.FX).every(k=>k==='chorusVolume'&&kit.fx?.[k]===undefined||validFX(kit.fx?.[k]))&&Object.keys(capturedFX).every(k=>kit.fx?.[k]===undefined||validFX(kit.fx[k])),'Invalid captured FX');applyPresets(song,ps,'captured');song.capturedMix={levels:[...kit.levels],fx:Object.fromEntries(Object.entries(kit.fx).map(([k,b])=>[k,[...b]]))};song.capturedSource={slot:kit.sourceSlot||null,capturedAt:kit.capturedAt||null,version};delete song.kitFX;const C=root.ForgeComposition||(typeof require==='function'?require('./composition'):null);if(song.genre!=='Acid Techno')C.genreArrangement(song,{captured:true});return C.adaptPresets(song)}
-function makeKit(target,song){N.validate(target);let v=dv(target),version=v.getUint32(0)-1,out=target.slice();check(song.tracks.length===16,'Need 16 tracks');for(let i=0;i<16;i++){let t=song.tracks[i],p=preset(t.presetBytes||[],version);check(p.machine===t.machine&&p.name===t.presetName,'Preset metadata mismatch on track '+(i+1));out.set(p.bytes,89148+i*359)}if(song.soundSource==='captured'){let m=song.capturedMix;check(m?.levels?.length===16&&m.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=127),'Invalid captured mix');m.levels.forEach((n,i)=>dv(out).setUint16(89088+28+i*2,n,true));for(const [k,off] of Object.entries(capturedFX)){let b=m.fx?.[k];if(b===undefined&&(!(k in N.FX)||k==='chorusVolume'))continue;check(validFX(b),'Invalid captured FX '+k);out.set(b,89088+off)}}dv(out).setUint16(99348,0);N.templateCheck(out,song);return out}
+function makeKit(target,song){N.validate(target);let v=dv(target),version=v.getUint32(0)-1,out=Uint8Array.from(target);check(song.tracks.length===16,'Need 16 tracks');for(let i=0;i<16;i++){let t=song.tracks[i],p=preset(t.presetBytes||[],version);check(p.machine===t.machine&&p.name===t.presetName,'Preset metadata mismatch on track '+(i+1));out.set(p.bytes,89148+i*359)}if(song.soundSource==='captured'||song.retainCapturedMix===true){let m=song.capturedMix;check(m?.levels?.length===16&&m.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=127),'Invalid captured mix');m.levels.forEach((n,i)=>dv(out).setUint16(89088+28+i*2,n,true));for(const [k,off] of Object.entries(capturedFX)){let b=m.fx?.[k];if(b===undefined&&(!(k in N.FX)||k==='chorusVolume'))continue;check(validFX(b),'Invalid captured FX '+k);out.set(b,89088+off)}}dv(out).setUint16(99348,0);N.templateCheck(out,song);return out}
 async function call(dev,op,args){check([0x53,0x54,0x55,0x56].includes(op),'Read-only API');let id=dev.id++&65535,body=N.pack(Uint8Array.of(id>>8,id&255,0,0,op,...args));return dev.request(Uint8Array.of(240,0,32,60,16,0,...body,247),r=>{if(r.length<8||![240,0,32,60,16,0].every((x,i)=>r[i]===x)||r.at(-1)!==247)return;let b=N.unpack(r.slice(6,-1));if(b[2]*256+b[3]===id&&b[4]===op+128){let p=b.slice(5);check(p[0]===1,'Storage read refused: '+new TextDecoder().decode(p.slice(1)));return p}})}
 function parseList(p){check(p.length>=13&&p[0]===1,'Invalid bank listing');let v=dv(p),count=v.getUint32(9),start=v.getUint32(1),next=v.getUint32(5),i=13,entries=[];check(count<=256,'Bank listing too large');for(let j=0;j<count;j++){let end=p.indexOf(0,i);check(end>=i&&end-i<=256&&end+15<=p.length,'Bad listing entry');let name=new TextDecoder().decode(p.slice(i,end));i=end+1;check(p[i]===0&&p[i+1]===2,'Unexpected listing entry type');let index=v.getUint32(i+2),size=v.getUint32(i+6);check(index>=1&&index<=256,'Unexpected slot');if(p[i+12]===1&&p[i+13]===1&&size===364)entries.push({index,name});i+=14}check(i===p.length,'Trailing bank data');return {start,next,count,entries}}
 async function list(dev,bank){check(/^[A-H]$/.test(bank),'Invalid bank');let p=parseList(await call(dev,0x53,text('/soundbanks/'+bank)));check(p.count===256,'Incomplete bank listing (expected 256 slots); close other MIDI apps');return p.entries}
@@ -136,9 +169,117 @@ async function read(dev,bank,index){check(/^[A-H]$/.test(bank)&&Number.isInteger
 const Layout=root.Forge||(typeof require==='function'?require('./engine'):null);
 const canonicalOverrides=o=>Object.fromEntries(Object.entries(o||{}).map(([i,k])=>[Layout.order[i],k]));
 const coveragePhysical=(library,overrides={},genre,designed=false)=>{const c=coverage(library,canonicalOverrides(overrides),genre,designed);return Layout.order.map(i=>c[i]);};
-function capturePhysical(payload,version){const kit=captureKit(payload,version);kit.voices=Array.from({length:16},(_,i)=>{const o=89088+10265+5*i,u=payload[o+1],amount=(u&127)+1,spread=payload[o+2],allocation=payload[o];return amount<=8&&spread<=127&&allocation<=16?{enabled:!(u&128),amount,spread,allocation,why:'Mapped voice and unison setup retained from the captured source pattern.'}:null;});return {...kit,trackLayout:Layout.layoutId};}
-function useCapturedPhysical(song,kit,version){check(kit&&kit.version===version&&kit.presets?.length===16&&kit.levels?.length===16,'No valid captured 16-track kit for this genre and firmware');check(!kit.trackLayout||kit.trackLayout===Layout.layoutId,'Unknown captured track layout');let canonicalKit=kit;if(kit?.trackLayout===Layout.layoutId)canonicalKit={...kit,presets:Layout.inverse.map(i=>kit.presets[i]),levels:Layout.inverse.map(i=>kit.levels[i])};const result=Layout.canonical(song,()=>useCaptured(song,canonicalKit,version));if(Array.isArray(kit.voices)&&kit.voices.length===16){const voices=kit.trackLayout===Layout.layoutId?kit.voices:Layout.order.map(i=>kit.voices[i]);song.tracks.forEach((t,i)=>{const u=voices[i];if(u&&typeof u.enabled==='boolean'&&Number.isInteger(u.amount)&&u.amount>=1&&u.amount<=8&&Number.isInteger(u.spread)&&u.spread>=0&&u.spread<=127&&Number.isInteger(u.allocation)&&u.allocation>=0&&u.allocation<=16)t.capturedVoice={...u};});}if(!song.soundSourceSwapDraft){const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);H.compose(song);H.performance(song);(root.StyleRules||(typeof require==='function'?require('./style-rules'):null))?.shape(song);}return result;}
+function capturePhysical(payload,version,slot){
+ const kit=captureKit(payload,version);
+ if(slot!==undefined)kit.sourceSlot=checkedSlot(payload,slot);
+ kit.voices=kit.presets.map((_,i)=>{
+  const u=N.readVoice(payload,i);
+  return u?{...u,why:'Mapped voice and unison setup retained from the captured source pattern.'}:null;
+ });
+ return {...kit,trackLayout:Layout.layoutId};
+}
+const trackLabel=n=>'T'+String(n).padStart(2,'0');
+const validTrack=n=>Number.isInteger(n)&&n>=1&&n<=16;
+function checkKit(kit,version){
+ check([2,3].includes(version)&&kit?.version===version&&Array.isArray(kit.presets)&&kit.presets.length===16&&
+  Array.isArray(kit.levels)&&kit.levels.length===16,'No valid captured 16-track kit for this genre and firmware');
+ check(!kit.trackLayout||kit.trackLayout===Layout.layoutId,'Unknown captured track layout');
+ check(kit.voices===undefined||Array.isArray(kit.voices)&&kit.voices.length===16,'Invalid captured voice setup');
+}
+// Physical source track numbers are one-based. A base sound lives in the
+// kit even if its trigs use locks. Do not transfer trig, tempo or FX data.
+function captureSound(kit,version,sourceTrack){
+ checkKit(kit,version);check(validTrack(sourceTrack),'Invalid saved source track');
+ const i=sourceTrack-1,level=kit.levels[i],u=kit.voices?.[i];
+ const label=trackLabel(sourceTrack);
+ check(Number.isInteger(level)&&level>=0&&level<=127,label+' has an invalid captured level');
+ check(kit.voices===undefined||N.validVoice(u),label+' has an unsupported voice setup. Capture the source again.');
+ let p;
+ try{p=preset(kit.presets[i],version)}catch(e){throw Error(label+': '+e.message)}
+ return {...p,sourceTrack,sourceSlot:kit.sourceSlot??null,level,voiceUnison:u?{...u}:null};
+}
+function useCapturedPhysical(song,kit,version){
+ checkKit(kit,version);
+ if(kit.voices)for(const [i,u] of kit.voices.entries()){
+  check(u===null||N.validVoice(u),trackLabel(i+1)+' has an invalid captured voice setup');
+ }
+ const physical=kit.trackLayout===Layout.layoutId;
+ const canonicalKit=physical?{...kit,presets:Layout.inverse.map(i=>kit.presets[i]),levels:Layout.inverse.map(i=>kit.levels[i])}:kit;
+ const result=Layout.canonical(song,()=>useCaptured(song,canonicalKit,version));
+ // Earlier kits were ordered by role. Keep the actual source track in the
+ // provenance after moving those sounds to the current drums-first layout.
+ if(!physical)song.capturedSource.sourceTracks=Layout.order.map(i=>i+1);
+ if(kit.voices)song.tracks.forEach((t,i)=>{
+  const u=kit.voices[physical?i:Layout.order[i]];
+  if(u)t.capturedVoice={...u};
+ });
+ if(!song.soundSourceSwapDraft){
+  const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);
+  H.compose(song);H.performance(song);
+  (root.StyleRules||(typeof require==='function'?require('./style-rules'):null))?.shape(song);
+ }
+ return result;
+}
+// Use only a pattern explicitly identified by the owner as initialized.
+// N.parse verifies the incoming frame before this call. Names and mapped
+// controls can reject obvious edits, but cannot prove hidden defaults.
+const slotLabel=slot=>Number.isInteger(slot)&&slot>=0&&slot<128?N.bank(slot):slot;
+const validSlot=s=>typeof s==='string'&&/^[A-H](0[1-9]|1[0-6])$/.test(s);
+function checkedSlot(payload,slot){
+ const label=slotLabel(slot);
+ check(validSlot(label)&&payload[88816]<128&&N.bank(payload[88816])===label,'Invalid source slot or shared source kit');
+ return label;
+}
+function initialized(p,n){
+ return (p.name==='PRESET '+n||p.name==='INIT'||p.name==='INITIALIZED')&&
+  p.tags===0&&p.bytes[245]===0&&p.bytes[331]===0;
+}
+// Local corruption check on the selected records and their provenance.
+// This checksum is independent of the incoming Elektron frame checksum.
+function initializerChecksum({version,sourceSlot,records}){
+ return crc32([version,...text(sourceSlot),...machines.flatMap((m,i)=>{
+  const r=records[m];return r?[i,r.sourceTrack,...r.bytes]:[];
+ })]);
+}
+// An import can contain a subset for a hybrid song. Validate every stored
+// record even when the caller only needs one of the machines.
+function requireMachines(records,required){
+ const names=Object.keys(records);
+ check(names.length&&names.every(m=>machines.includes(m)),'No supported initialized records. Check default names, tags, filter and ARP.');
+ check(Array.isArray(required)&&required.every(m=>machines.includes(m)),'Unknown required machine');
+ const missing=required.filter(m=>!Object.hasOwn(records,m));
+ check(!missing.length,'No initialized default record for '+missing.join(', ')+'. Check default names, tags, filter and ARP.');
+ return names;
+}
+function validateInitializers(set,version,requiredMachines=machines){
+ check([2,3].includes(version)&&set?.version===version,'Initialized sounds have a different firmware layout');
+ check(validSlot(set.sourceSlot)&&set.records,'Invalid initialized source');
+ const tracks=new Set();
+ for(const machine of requireMachines(set.records,requiredMachines)){
+  const r=set.records[machine];
+  check(r&&validTrack(r.sourceTrack)&&!tracks.has(r.sourceTrack),'Missing or invalid initialized '+machine+' source track');
+  tracks.add(r.sourceTrack);
+  const p=preset(r.bytes,version);
+  check(p.machine===machine&&initialized(p,r.sourceTrack),trackLabel(r.sourceTrack)+' is not an initialized '+machine+' record');
+ }
+ check(set.checksum===initializerChecksum(set),'Initialized sound checksum mismatch. Import the pattern again.');
+ return set;
+}
+function captureInitializers(payload,version,slot,requiredMachines=machines){
+ N.validate(payload);
+ const sourceSlot=checkedSlot(payload,slot);
+ check(!N.hasNotes(payload),'Initialized source must be an empty pattern without notes, trigs or locks');
+ check(!N.appGeneratedName(N.nameOf(payload)),'A generated song cannot supply initialized machines');
+ const {presets}=captureKit(payload,version),records={};
+ for(const [i,bytes] of presets.entries()){
+  const p=preset(bytes,version),sourceTrack=i+1;
+  if(!records[p.machine]&&initialized(p,sourceTrack))records[p.machine]={bytes,sourceTrack};
+ }
+ const set={version,sourceSlot,records};
+ set.checksum=initializerChecksum(set);
+ return validateInitializers(set,version,requiredMachines);
+}
 // Legacy local bundle import: parse only a literal JSON array, never execute JavaScript.
 function parseLegacyBundle(text){check(typeof text==='string'&&text.length<=30e6,'Invalid legacy library size');const match=text.match(/^\s*(?:\/\*[^]*?\*\/\s*)?window\.ForgePersonalLibrary\s*=\s*(\[[^]*\])\s*;?\s*$/);check(match,'Expected a legacy window.ForgePersonalLibrary array (no executable code)');const presets=JSON.parse(match[1]);check(Array.isArray(presets)&&presets.length<=2048,'Invalid legacy library array');return {format:'ForgeSoundLibrary1',presets};}
-root.ForgeLibrary={parseLegacyBundle,machines,preset,unwrap,describeRaw,fromPattern,inspectPattern,fromSysex,fromFile,parseSoundFrame,coverage:coveragePhysical,recordKey,usable,compatibility,resolveOverrides,assign:(song,library,version,overrides={},experimental=false,design=null)=>{const result=Layout.canonical(song,()=>assign(song,library,version,canonicalOverrides(overrides),experimental,design));if(design!==null&&!song.soundSourceSwapDraft){const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);H.compose(song,{designed:design,overrides});H.performance(song,{designed:design,overrides});(root.StyleRules||(typeof require==='function'?require('./style-rules'):null))?.shape(song);}return result;},captureKit:capturePhysical,useCaptured:useCapturedPhysical,makeKit,parseList,list,read,crc32};if(typeof module!=='undefined')module.exports=root.ForgeLibrary;
+root.ForgeLibrary={parseLegacyBundle,machines,preset,selectSound,unwrap,describeRaw,fromPattern,inspectPattern,fromSysex,fromFile,parseSoundFrame,coverage:coveragePhysical,recordKey,usable,compatibility,resolveOverrides,assign:(song,library,version,overrides={},experimental=false,design=null)=>{const result=Layout.canonical(song,()=>assign(song,library,version,canonicalOverrides(overrides),experimental,design));if(design!==null&&!song.soundSourceSwapDraft){const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);H.compose(song,{designed:design,overrides});H.performance(song,{designed:design,overrides});(root.StyleRules||(typeof require==='function'?require('./style-rules'):null))?.shape(song);}return result;},captureKit:capturePhysical,captureSound,captureInitializers,validateInitializers,useCaptured:useCapturedPhysical,makeKit,parseList,list,read,crc32};if(typeof module!=='undefined')module.exports=root.ForgeLibrary;
 })(typeof window!=='undefined'?window:globalThis);

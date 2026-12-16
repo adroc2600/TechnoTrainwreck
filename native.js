@@ -8,7 +8,7 @@ function pack(a){let b=new Uint8Array(a.length+Math.ceil(a.length/7)),j=0;for(le
 function unpack(b){let a=[];for(let i=0;i<b.length;){let h=b[i++];for(let k=0;k<7&&i<b.length;k++)a.push(b[i++]|(((h>>(6-k))&1)<<7))}return Uint8Array.from(a)}
 const sum=b=>b.reduce((a,v)=>(a+v)&16383,0), pair=n=>[(n>>7)&127,n&127];
 function frame(type,slot,payload=new Uint8Array()){const b=pack(payload), out=new Uint8Array(b.length+15);out.set([240,0,32,60,21,0,type,1,1,slot]);out.set(b,10);out.set([...pair(sum(b)),...pair(b.length+5),247],10+b.length);return out}
-function parse(raw,slot){check(raw.length===114118&&[240,0,32,60,21,0,80,1,1].every((x,i)=>raw[i]===x)&&raw.at(-1)===247,'Not a supported DNII pattern dump');check(raw[9]===slot,'Unexpected pattern index; no write');let body=raw.slice(10,-5);check(body.every(x=>x<128)&&sum(body)===(raw.at(-5)*128+raw.at(-4))&&((body.length+5)&16383)===(raw.at(-3)*128+raw.at(-2)),'Invalid dump checksum/count');let p=unpack(body);validate(p);return p}
+function parse(raw,slot){check(raw.length===114118&&[240,0,32,60,21,0,80,1,1].every((x,i)=>raw[i]===x)&&raw.at(-1)===247,'Not a supported DNII pattern dump');check(Number.isInteger(slot)&&slot>=0&&slot<128&&raw[9]===slot,'Unexpected pattern index; no write');let body=raw.slice(10,-5);check(raw.slice(-5,-1).every(x=>x<128)&&body.every(x=>x<128)&&sum(body)===(raw.at(-5)*128+raw.at(-4))&&((body.length+5)&16383)===(raw.at(-3)*128+raw.at(-2)),'Invalid dump checksum/count');let p=unpack(body);validate(p);return p}
 function validate(p){const v=dv(p);check(p.length===N&&[3,4].includes(v.getUint32(0))&&v.getUint32(K)===0xbeefbace&&v.getUint32(K+4)===v.getUint32(0),'Unsupported pattern/kit layout')}
 function firmwareLayout(p,identity){validate(p);const expected=identity?.version==='1.12'&&identity?.build==='0062'?4:identity?.version==='1.10D'&&identity?.build==='0049'?3:null;check(expected!==null&&dv(p).getUint32(0)===expected,'Pattern record version does not match known firmware');}
 function knownFirmware(identity){return (identity?.version==='1.12'&&identity?.build==='0062')||(identity?.version==='1.10D'&&identity?.build==='0049')}
@@ -25,23 +25,56 @@ function nameOf(p){return new TextDecoder().decode(p.slice(88788,88804)).split('
 function appGeneratedName(name){return /^(?:TTW|TF) /i.test(name)}
 function patternName(song,section){const codes={'Detroit':'DETR','Hard Techno':'HARD','Dub Techno':'DUB','Classic Techno':'CLAS','Hypnotic Techno':'HYPN','Industrial Techno':'INDU','Minimal Techno':'MINI','Melodic Techno':'MELO','Acid Techno':'ACID','Ambient Techno':'AMBI','Bleep Techno':'BLEE','Breakbeat Techno':'BRKB','Deep Techno':'DEEP','Electro-Techno':'ELEC','Hardgroove':'HGRV','Schranz':'SCHR','Tribal Techno':'TRIB','Dark Techno':'DARK','Peak Time Techno':'PEAK','Progressive Techno':'PROG','Ethereal Techno':'ETHR'};const scene=song.sections[section].name.toUpperCase().replace('BREAKDOWN','BREAK');return ('TTW '+(codes[song.genre]||'TECH')+' '+scene).slice(0,16)}
 function hasNotes(p){for(let i=0;i<16;i++)for(let s=0;s<128;s++)if(p[4+i*1187+s*2+1]&1)return true;for(let j=T;j<L;j+=6)if(p[j]!==255)return true;for(let j=L;j<88788;j+=258)if(p[j]!==255||p[j+1]!==255)return true;return false}
-function planLocks(tr,song,section,i,notes=song.sections[section]?.notes?.[i]||tr.notes){if(song.preservePresetSounds&&tr.presetBytes){const values=tr.melodicDesign&&(song.transitionDesign||tr.keptSound)?notes.filter(n=>Number.isInteger(n.cutoffLock)).map(n=>({step:n.step,value:n.cutoffLock})):[];return values.length?[{id:74,cc:16,name:"Filter cutoff",values}]:[];}const names={74:'Filter cutoff',75:'Resonance',104:'Overdrive',93:'Delay send',94:'Reverb send'};const value=v=>clamp(Math.round(v),0,127);if(song.soundDesignVersion===6&&tr.recipe){if(!tr.mod||!notes.length)return [];const values=notes.filter((n,j)=>j%4===2||j===notes.length-1).map(n=>({step:n.step,value:value(tr.cc[16]+Math.sin(n.step/song.steps*Math.PI*2+tr.phase+section*.43)*tr.mod)})).filter(n=>n.value!==tr.cc[16]);return values.length?[{id:74,cc:16,name:names[74],values}]:[];}const defs=tr.recipe?[[74,16],[75,17],[104,81],[93,30],[94,31]]:tr.presetBytes?[[104,81],[93,30],[94,31]]:[[74,16],[75,17],[104,81],[93,30],[94,31]];return defs.map(([id,cc])=>({id,cc,name:names[id],values:notes.map(n=>({step:n.step,value:value((tr.cc[cc]??0)+((id===74||((tr.presetBytes||tr.recipe)&&id===94&&(song.trackLayout==='drums-first-v46'?![0,7,8].includes(i):i>2)))?Math.sin(n.step/song.steps*Math.PI*2+tr.phase+section*.43)*tr.mod:0))}))}));}
-function activeTracks(song,section,muted=[]){const s=song.sections[section];return new Set(s.tracks.filter(i=>!muted.includes(i)&&(s.notes?.[i]||song.tracks[i].notes).length>0));}
+function planLocks(tr,song,section,i,notes=song.sections[section]?.notes?.[i]||tr.notes){
+ if(tr.unused===true)return [];
+ // Preserve the same written automation before and after an initialized
+ // machine record becomes available for a scratch draft.
+ const draft=tr.recipe&&[tr.soundOrigin?.kind,tr.soundOrigin?.previous?.kind].includes('scratch');
+ if(song.preservePresetSounds&&(tr.presetBytes||draft)){const values=tr.melodicDesign&&(song.transitionDesign||tr.keptSound)?notes.filter(n=>Number.isInteger(n.cutoffLock)).map(n=>({step:n.step,value:n.cutoffLock})):[];return values.length?[{id:74,cc:16,name:"Filter cutoff",values}]:[];}const names={74:'Filter cutoff',75:'Resonance',104:'Overdrive',93:'Delay send',94:'Reverb send'};const value=v=>clamp(Math.round(v),0,127);if(song.soundDesignVersion===6&&tr.recipe){if(!tr.mod||!notes.length)return [];const values=notes.filter((n,j)=>j%4===2||j===notes.length-1).map(n=>({step:n.step,value:value(tr.cc[16]+Math.sin(n.step/song.steps*Math.PI*2+tr.phase+section*.43)*tr.mod)})).filter(n=>n.value!==tr.cc[16]);return values.length?[{id:74,cc:16,name:names[74],values}]:[];}const defs=tr.recipe?[[74,16],[75,17],[104,81],[93,30],[94,31]]:tr.presetBytes?[[104,81],[93,30],[94,31]]:[[74,16],[75,17],[104,81],[93,30],[94,31]];return defs.map(([id,cc])=>({id,cc,name:names[id],values:notes.map(n=>({step:n.step,value:value((tr.cc[cc]??0)+((id===74||((tr.presetBytes||tr.recipe)&&id===94&&(song.trackLayout==='drums-first-v46'?![0,7,8].includes(i):i>2)))?Math.sin(n.step/song.steps*Math.PI*2+tr.phase+section*.43)*tr.mod:0))}))}));}
+function activeTracks(song,section,muted=[]){const s=song.sections[section];return new Set(s.tracks.filter(i=>song.tracks[i].unused!==true&&!muted.includes(i)&&(s.notes?.[i]||song.tracks[i].notes).length>0));}
 // Acid uses stable returns only while a designed tail participates somewhere.
 function sharedRumble(song,muted=[]){
  if(!song.transitionDesign?.sharedFX||!song.rumbleDesign)return false;
  return (song.genre!=='Acid Techno'&&!song.genreCore?.phrase)||song.sections.some((_,k)=>activeTracks(song,k,muted).has(8));
 }
-function build(target,template,song,section,slot,muted=[]){validate(target);templateCheck(template,song);check(dv(target).getUint32(0)===dv(template).getUint32(0),'Template and destination versions differ');check(target[88816]===slot,'Target kit index differs from its slot; refusing shared kit');const p=target.slice(),v=dv(p);p.set(template.slice(K),K);const s=song.sections[section],active=activeTracks(song,section,muted);putName(p,88788,patternName(song,section));putName(p,K+8,patternName(song,section));v.setUint32(88804,song.bpm*120);v.setUint16(88808,song.steps);p[88812]=song.swing;p[88813]=0;p[88814]=2; // pattern-wide, 1x
+// Voice Setup is pattern data outside the 359-byte sound. Only allocation,
+// unison amount/state and spread have existing mappings. Leave the other
+// bytes with the destination. See OS 1.12 §10.7 and engine.js writeKit.
+function validVoice(u){
+ return !!u&&typeof u.enabled==='boolean'&&Number.isInteger(u.amount)&&u.amount>=1&&u.amount<=8&&
+  Number.isInteger(u.spread)&&u.spread>=0&&u.spread<=127&&
+  Number.isInteger(u.allocation)&&u.allocation>=0&&u.allocation<=16;
+}
+function readVoice(p,i){
+ validate(p);check(Number.isInteger(i)&&i>=0&&i<16,'Invalid voice setup track');
+ const o=K+10265+5*i;
+ const u={enabled:!(p[o+1]&128),amount:(p[o+1]&127)+1,allocation:p[o],spread:p[o+2]};
+ return validVoice(u)?u:null;
+}
+function writeVoices(p,song){
+ const tracks=song.tracks.map(t=>t.unused===true?
+  {voiceUnison:{enabled:false,amount:2,spread:0,allocation:0}}:t);
+ // Legacy captures without voice data keep their destination allocation.
+ // A cross-track transfer can duplicate a reservation from a single source.
+ let reserved=0;
+ for(let i=0;i<16;i++){
+  const u=tracks[i].voiceUnison,allocation=u?u.allocation===undefined?0:u.allocation:p[K+10265+5*i];
+  if(u)check(validVoice({...u,allocation}),'Invalid voice setup for T'+String(i+1).padStart(2,'0'));
+  reserved+=allocation;
+ }
+ check(reserved<=16,'Voice reservations exceed the Digitone II limit of 16. Check the selected sounds and destination allocations.');
+ (root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null)).writeKit(p,{tracks});
+}
+function build(target,template,song,section,slot,muted=[]){validate(target);templateCheck(template,song);check(dv(target).getUint32(0)===dv(template).getUint32(0),'Template and destination versions differ');check(target[88816]===slot,'Target kit index differs from its slot; refusing shared kit');const p=Uint8Array.from(target),v=dv(p);p.set(template.slice(K),K);const s=song.sections[section],active=activeTracks(song,section,muted);putName(p,88788,patternName(song,section));putName(p,K+8,patternName(song,section));v.setUint32(88804,song.bpm*120);v.setUint16(88808,song.steps);p[88812]=song.swing;p[88813]=0;p[88814]=2; // pattern-wide, 1x
 p.fill(255,T,L);for(let j=L;j<88788;j+=258){p.fill(0,j,j+258);p[j]=p[j+1]=255}
 let main=[],extra=[],lane=0;for(let i=0;i<16;i++){let o=4+i*1187,tr=song.tracks[i],notes=s.notes?.[i]||tr.notes;for(let j=0;j<128;j++)v.setUint16(o+j*2,j%2?16:0);p.fill(255,o+256,o+1152);v.setUint16(o+1164,song.steps);p[o+1168]=100; // keep unmeasured defaults
 if(!active.has(i))continue;let seen=new Set();for(const n of notes){check(Number.isInteger(n.step)&&n.step>=0&&n.step<song.steps&&!seen.has(n.step),'Invalid or duplicate trig');seen.add(n.step);check(n.pitches.length>=1&&n.pitches.length<=4&&new Set(n.pitches).size===n.pitches.length,'Invalid chord');v.setUint16(o+n.step*2,n.step%2?0x0391:0x0381);n.pitches.forEach((pitch,j)=>{check(Number.isInteger(pitch)&&pitch>=0&&pitch<=127,'Invalid pitch');(j?extra:main).push([i,n.step,pitch,clamp(Math.round(n.vel),1,127),lengthCode(n.len),clamp(Math.round(n.micro*24),-23,23)&255])})}
 // Five measured, native parameter-lock lanes. Values from the generator’s semantic sound controls.
 for(const lock of planLocks(tr,song,section,i,notes)){if(!lock.values.length)continue;let q=L+lane++*258;check(lane<=80,'P-lock capacity exceeded');p[q]=lock.id;p[q+1]=i;p.fill(255,q+2,q+258);for(const n of lock.values)v.setUint16(q+2+n.step*2,n.value*256)}}
-if(song.soundSource!=='captured'&&song.mixLevels){check(song.mixLevels.length===16&&song.mixLevels.every(x=>Number.isInteger(x)&&x>=0&&x<=127),'Invalid generated mix');song.mixLevels.forEach((n,i)=>v.setUint16(K+28+i*2,n,true));} // All unused or explicitly muted tracks are silent in this pattern.
+if(song.soundSource!=='captured'&&song.retainCapturedMix!==true&&song.mixLevels){check(song.mixLevels.length===16&&song.mixLevels.every(x=>Number.isInteger(x)&&x>=0&&x<=127),'Invalid generated mix');song.mixLevels.forEach((n,i)=>v.setUint16(K+28+i*2,n,true));} // All unused or explicitly muted tracks are silent in this pattern.
 // Their NEW song patches remain loaded, so subsequent sections can restore their levels.
 for(let i=0;i<16;i++)if(!active.has(i))v.setUint16(K+28+i*2,0,true);
-(root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null)).writeKit(p,song);applyGenreFX(p,song.kitFX);const rumble=song.rumbleDesign?.kind==='native reverb-fed rumble'&&active.has(8)&&s.notes[8].length?song.rumbleDesign:null;if(rumble||sharedRumble(song,muted))applyRumbleFX(p,song.rumbleDesign);applySidechain(p,song.sidechain,!!rumble?.duckWetFX&&!!song.sidechain?.tracks?.includes(8));let records=[...main,...extra];check(records.length<=8192,'Note capacity exceeded');records.forEach((a,j)=>p.set(a,T+j*6));return canonicalNames(p)}
+writeVoices(p,song);applyGenreFX(p,song.kitFX);const rumble=song.rumbleDesign?.kind==='native reverb-fed rumble'&&active.has(8)&&s.notes[8].length?song.rumbleDesign:null;if(rumble||sharedRumble(song,muted))applyRumbleFX(p,song.rumbleDesign);applySidechain(p,song.sidechain,!!rumble?.duckWetFX&&!!song.sidechain?.tracks?.includes(8));let records=[...main,...extra];check(records.length<=8192,'Note capacity exceeded');records.forEach((a,j)=>p.set(a,T+j*6));return canonicalNames(p)}
 // Shared FX offsets from SYXGRID kit map. Values are coarse native units;
 // delay time 15=1/8, 23=dotted 1/8, 31=1/4 (derived display mapping).
 const FX={chorusDepth:5810,chorusVolume:5822,delayTime:5824,feedback:5830,delayHP:5832,delayLP:5834,delayVolume:5838,reverbDecay:5844,reverbVolume:5854,masterDrive:5880,patternVolume:5898};
@@ -68,5 +101,5 @@ class Device{constructor(input,output){this.input=input;this.output=output;this.
  async identity(){const call=async(op)=>{let id=this.id++;return this.request(api(id,op),r=>{if(r.length<8||![240,0,32,60,16,0].every((x,i)=>r[i]===x)||r.at(-1)!==247)return;let b=unpack(r.slice(6,-1));if(b[2]*256+b[3]===id&&b[4]===op+128)return b.slice(5)})};let d=await call(1);check(d[0]===43,'Connected device is not a Digitone II');let ver=await call(2),[build,version]=new TextDecoder().decode(ver).split('\0');return {build,version}}
  async read(slot){return this.request(frame(0x60,slot),r=>{if(r[0]===240&&r[4]===21&&r[6]===80&&r[9]===slot)return {raw:r,payload:parse(r,slot)}})}
  async write(slot,payload,{fast=false}={}){check(this.output.state==='connected','Device disconnected');this.output.send(frame(0x50,slot,payload));let back=null,lastError=null;for(const delay of (fast?[600,1800,2000]:[1800,1200,2000])){await new Promise(r=>setTimeout(r,delay));try{back=await this.read(slot);if(verify(payload,back.payload))return back;lastError=Error('Read-back differs at '+bank(slot)+' after repeated read-only checks; stopped')}catch(e){lastError=e}if(this.input.state!=='connected'||this.output.state!=='connected')break}const e=Error(lastError?.message||'Unable to verify '+bank(slot));if(back)e.readback=back;throw e}}
-root.ForgeNative={appGeneratedName,patternName,activeTracks,sharedRumble,planLocks,FX,RUMBLE_FX,applyRumbleFX,applyGenreFX,destinationSlots,programChange,canonicalNames,pack,unpack,frame,parse,validate,build,verify,bank,hasNotes,nameOf,templateCheck,lengthCode,Device,SC,normalizeSidechain,applySidechain,readSidechain,readCompressor,knownFirmware,firmwareLayout};if(typeof module!=='undefined')module.exports=root.ForgeNative;
+root.ForgeNative={appGeneratedName,patternName,activeTracks,sharedRumble,validVoice,readVoice,planLocks,FX,RUMBLE_FX,applyRumbleFX,applyGenreFX,destinationSlots,programChange,canonicalNames,pack,unpack,frame,parse,validate,build,verify,bank,hasNotes,nameOf,templateCheck,lengthCode,Device,SC,normalizeSidechain,applySidechain,readSidechain,readCompressor,knownFirmware,firmwareLayout};if(typeof module!=='undefined')module.exports=root.ForgeNative;
 })(typeof window!=='undefined'?window:globalThis);

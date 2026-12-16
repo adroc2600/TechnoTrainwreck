@@ -103,7 +103,26 @@ function focusGrid(s,ids,title){
  return graphs[0]+(graphs.length>1?detail(`Read ${graphs.length===2?"bar 2":"bars 2–"+graphs.length} of ${p.slot}`,graphs.slice(1).join('')):'');
 }
 const rhythm=s=>focusGrid(s,[0,1,2,3,4,5,6],'Drums');
-const lowEnd=s=>focusGrid(s,[0,7,8],'Low end');
+function lowEnd(s){
+ const grid=focusGrid(s,[0,7,8],'Low end');
+ const voices=tracks(s).filter(t=>[0,7,8].includes(t.i));
+ if(!voices.length)return grid;
+ // Note numbers give equal-tempered reference frequencies only. A swept
+ // drum body or detuned oscillator need not have this fundamental.
+ const rows=voices.map(t=>[t,[...new Set(s.patterns.flatMap(p=>p.tracks[t.i].notes.flatMap(n=>n.pitches)))].sort((a,b)=>a-b)]);
+ const notes=rows.flatMap(([,ns])=>ns);
+ const lo=Math.floor(Math.min(...notes)/12)*12,hi=Math.floor(Math.max(...notes)/12+1)*12;
+ const x=n=>200+(n-lo)/(hi-lo)*580,h=44+rows.length*32;
+ const hz=n=>round(440*Math.pow(2,(n-69)/12))+' Hz';
+ let b='';
+ for(let n=lo;n<=hi;n+=12)b+=line(x(n),29,x(n),h-8)+label(x(n),20,hz(n),muted,'middle',12);
+ rows.forEach(([t,ns],j)=>{
+  const y=46+j*32,c=color(t.i);
+  b+=label(12,y+4,tr(t.i)+' · '+t.name,c,'start',13,700)+line(200,y,780,y);
+  for(const n of ns)b+=hit(tr(t.i)+' · '+note(n)+' · '+hz(n),point(x(n),y,c,5));
+ });
+ return grid+fig('Low voices · reference pitch overlap','Written notes at A4 = 440 Hz. Dots in the same column share an input pitch. Tuning, envelopes and overtones can move energy elsewhere. Check overlapping tails by ear. This is a theoretical comparison.',845,h,b);
+}
 function roll(s,i){
  const p=best(s.patterns,p=>p.tracks[i]?.active?sum(p.tracks[i].notes,n=>n.pitches.length):0),t=p?.tracks[i];
  if(!t?.active)return '';
@@ -226,6 +245,22 @@ function synthesis(s){
    label(696,y+20,'→',muted,'middle',18)+box(716,y,128,30)+label(780,y+20,'Mixer',ink,'middle');
  });
  let html=fig('Machine families · signal model','One active example per machine. These are possible source components and a simplified path. Component levels and routing depend on the patch.',856,18+machines.length*42,b);
+ const shapes=[['Sine',a=>Math.sin(a*2*Math.PI)],['Saw',a=>2*a-1],['Square',a=>a<.5?1:-1]];
+ b=shapes.map(([name,wave],j)=>{
+  const x=20+270*j;
+  const pts=Array.from({length:245},(_,k)=>[x+k,62-22*wave(k%122/122)]);
+  return label(x,19,name,ink,'start',14,680)+line(x,62,x+244,62)+curve(pts,[teal,rust,muted][j]);
+ }).join('');
+ html+=fig('Oscillator waveforms · theory','Two ideal cycles per shape. A sine has one frequency. A saw adds integer harmonics. The equal-duty square emphasizes odd harmonics. Actual oscillator tables, modulation and filtering can change the shape.',830,101,b);
+ const drums=tracks(s).filter(t=>t.machine==='FM Drum'&&[34,35].every(id=>Number.isFinite(at(t,id))));
+ if(drums.length){
+  b=drums.map((t,j)=>{
+   const y=24+52*j,time=at(t,34),depth=at(t,35);
+   return label(14,y,tr(t.i)+' · time '+time+' · depth '+depth,color(t.i),'start',13,650)+
+    line(310,y+15,794,y+15)+curve([[310,y+15-depth/4],[310+time*3.7,y+15],[794,y+15]],color(t.i));
+  }).join('');
+  html+=fig('FM Drum pitch sweep · conceptual','Sweep time sets the horizontal span and depth the relative excursion of an example fall toward a stable body pitch. The numbers are mapped controls. The linear gesture illustrates the interaction without modeling pitch, polarity or time.',820,52*drums.length+6,b);
+ }
  if(machines.some(m=>m==='FM Drum'||m==='FM Tone')){
   const nodes=['Modulator','Depth','Carrier pitch','Output'];
   b=nodes.map((name,j)=>{

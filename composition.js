@@ -57,9 +57,12 @@ const acidPatterns=[
 {mask:[1,2,4,5,7,8,11,12,13,15],cell:[0,7,0,12,0,0,0,3,0,12],acc:[1,4,8],slides:[0,2,6]},
 {mask:[0,3,4,6,9,10,11,13,15],cell:[0,0,12,0,3,0,7,0,0],acc:[0,4,7],slides:[1,4,5]}];
 // Canonical roles here. Relayout moves bass to T08 and tail to T09.
+// A scratch draft has a mapped coarse cutoff before the owner provides a
+// native initializer. Never let the act of capturing it change the phrase.
+const baseCutoff=t=>t.presetBytes?.[28+2*74]??t.recipe?.params?.[74];
 function acidLine(song,phrase,cell,pitch,k,lock){
  const {mask,acc,slides}=phrase, notes=[], depth=song.complexity/100;
- const base=lock?song.tracks[2].presetBytes[28+74*2]:0;
+ const base=lock?baseCutoff(song.tracks[2]):0;
  for(let bar=0;bar<song.bars;bar++){
   const answer=bar%2===1;
   // Keep the head and the entire slide chains. Vary a detached response.
@@ -116,7 +119,7 @@ function acidBacking(song,sec,k,pitch,overrides){
  const push=(i,step,pitches,vel,len,lift=0)=>{
   const n={step,pitches,vel,len,micro:0},t=song.tracks[i];
   if(!overrides[i]&&t.melodicDesign?.filterLock&&song.complexity>0&&lift){
-   const base=t.presetBytes[28+74*2];
+   const base=baseCutoff(t);
    n.cutoffLock=Math.max(26,Math.min(92,base+Math.round(lift*song.complexity/100)));
   }
   ns[i].push(n);busy.add(step);
@@ -311,7 +314,7 @@ function detroitArrangement(song,designed,overrides,captured){
  const cycle=pick([[0,0,3,turnaround],[0,3,0,turnaround],[0,0,turnaround,3]]);
  const progression=bars===2?[0,turnaround]:[...cycle,0,turnaround,3,0].slice(0,bars);
  const keys=designed&&!overrides[7]&&t[7].melodicDesign;
- const cutoff=keys?.filterLock&&t[7].presetBytes[28+2*74]<128?t[7].presetBytes[28+2*74]:null;
+ const cutoff=keys?.filterLock&&baseCutoff(t[7])<128?baseCutoff(t[7]):null;
  const single=!keys&&/CHORD|CHRD|CH STUB|HARD 5TH|7THPAD/i.test(t[7].presetName);
  const arpChoice=pick(['off','off','native','off','written','native']);
  const arp=arpChoice!=='off'&&t[10].machine!=='FM Drum';
@@ -584,7 +587,7 @@ function phrasePlan(song,designed,overrides,captured){
  if(g==='Deep Techno')chords[11]='fifth';
  const width=hook===9?[13]:g==='Classic Techno'||harmonic&&!arp?[10]:[];
  const phrase={track:F.inverse[hook],native,low,rigid,shape,chords,width,doubles:[],accents:g==='Hypnotic Techno'?4:null};
- const cutoff=designed&&!overrides[hook]&&tone.melodicDesign?.filterLock&&tone.presetBytes[28+2*74]<128?tone.presetBytes[28+2*74]:null;
+ const cutoff=designed&&!overrides[hook]&&tone.melodicDesign?.filterLock&&baseCutoff(tone)<128?baseCutoff(tone):null;
  const hats=pick(sparse?[[1,7,11],[3,7,15],[1,5,11,15],[3,9,13]]:[[1,3,5,7,9,11,13,15],[1,3,7,9,11,15],[3,5,7,11,13,15],[1,5,7,9,13,15]]);
  const open=pick(sparse?[[2,10],[6,14],[2,14]]:broken?[[2,9,14],[3,6,13]]:[[2,6,10,14],[2,6,10,14],[2,6,14]]);
  const shifts=pick([0,1,2,3]),head=pick([0,0,1,-1]);
