@@ -110,29 +110,111 @@ function genreIntroduction(song){
  return `<section id="genre-introduction"><div class="eyebrow">Genre primer / listen before programming</div><h2>Introduction to ${e(profile.name)}</h2><p>${e(g.context)}</p><div class="callout"><b>What makes it ${e(profile.name)}?</b><p>${e(g.identity)}</p></div><h3>How to recognize the style</h3>${table(['Musical element','What to listen for and why'],[['Drums and groove',g.drums],['Kick, bass and rumble',g.low],['Harmony and synthesis',g.pitched],['Space, effects and mixing',g.space],['Arrangement and evolution',profile.arrangement]])}<h3>How it differs from related techno styles</h3><p>${e(g.contrast)}</p><h3>How this generator interprets the style</h3><p>The selected design goal is <b>${e(profile.focus)}</b>. The app offers a tempo range of ${e(tempo)} for this profile; this song is ${e(song.bpm)} BPM. These are application choices, not historical genre boundaries. ${e(profile.groove)} ${e(profile.harmony)} The detailed sequence decisions and actual sound settings follow in the rest of this guide. ${song.tracks.some(t=>t.soundOrigin)?'Check the assigned sounds and the active patterns against these stylistic targets.':song.soundSource==='captured'?'Your captured patches and mixer settings are retained for active tracks, so their timbre may differ from this stylistic target.':song.preservePresetSounds&&song.designMethod!=='native-seeded'?'Existing sounds are retained, so preset timbres may differ from this stylistic target.':'Generated settings are intended to suggest the style, not to guarantee an authentic result.'}</p><h3>Listening references</h3><p>${e(g.listen)}</p><h3>Try it on the Digitone II</h3><p>Work in a scratch project and compare changes at similar listening volume. ${e(g.exercise)}</p><p><b>Common mistake:</b> ${e(g.pitfall)}</p><h3>Further reading</h3><ul><li><a href="${e(g.reference[1])}">${e(g.reference[0])}</a></li>${g.reference[1].endsWith('/'+g.production+'/')?'':`<li><a href="https://www.attackmagazine.com/technique/beat-dissected/${e(g.production)}/">Attack Magazine — related production study</a></li>`}${(g.extraSources||[]).filter(x=>x[1]!==g.reference[1]).map(x=>`<li><a href="${e(x[1])}">${e(x[0])}</a></li>`).join('')}</ul>${song.genre==='Acid Techno'?`<h3>Acid workshop: from dry oscillator to moving line</h3><ol><li>Solo T08; choose a bright harmonically rich source. The generated Wavetone recipe explicitly selects the primary oscillator saw or square target, neutral phase distortion and centered tuning, with OSC2, noise and oscillator interaction disabled. Use LP4 rather than an inherited EQ/comb filter.</li><li>Choose low-pass filtering, increase resonance gradually, reduce cutoff until the line becomes dark. Increase positive envelope depth, use immediate attack and short decay with low sustain. Match loudness before judging.</li><li>Use T08 trig velocity and cutoff locks as complementary accent controls; on the DN2 set velocity modulation to filter cutoff manually if desired. The generated lock values are bounded device codes, not Hz.</li><li>For generated Wavetone T08, check SETUP > TRACK: MONO LEGATO, last-note priority, linear velocity response; PORTAMENTO TYPE: LEGATO ONLY, GLIDE, CONSTANT TIME, amount 100. On TRIG page 2 check PORT is ON. Existing/captured presets keep their original setup; configure those manually. These settings use community-measured bytes and still need a hardware audition. The app does not reproduce the TB-303 accent circuit.</li><li>Play Intro through Peak: the same acid cell evolves via density and filter movement. Adjust cutoff by hand over several repeats. T09 is reserved for the outro; keep the acid line in front rather than adding a second sub.</li></ol><p>Check the active starts, locks and assigned sounds in this export. A retained sound may respond differently to the same notes.</p>`:''}<p class="muted">Genre descriptions are broad listening guides, not rules. Artists and styles overlap; the DN2 exercises are original suggested experiments, not transcriptions or measured results.</p></section>`;
 }
 function chordLabel(pitches){
- const pcNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],classes=[...new Set(pitches.map(n=>n%12))],bass=pitches[0]%12;
+ const pcNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],classes=[...new Set(pitches.map(n=>n%12))],bass=Math.min(...pitches)%12;
  const quality={'0,3,7':'minor','0,4,7':'major','0,3,6':'diminished','0,3,7,10':'minor 7','0,4,7,11':'major 7','0,4,7,10':'dominant 7','0,3,6,10':'half-diminished 7','0,3,6,9':'diminished 7','0,3,7,11':'minor-major 7','0,5,7':'sus4','0,2,7':'sus2','0,7':'fifth','0,6':'tritone','0,3,7,2':'minor add9','0,2,3,7':'minor add9','0,2,4,7':'major add9'};
  for(const r of classes){const key=classes.map(p=>(p-r+12)%12).sort((a,b)=>a-b).join(',');if(quality[key])return pcNames[r]+' '+quality[key]+(r!==bass?' / '+pcNames[bass]:'');}return classes.length===1?'Octave doubling':'Other interval voicing';
 }
-function harmonyChapter(song,muted=[],state){
- const H=song.harmonyScale,roots=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],pc=roots.indexOf(song.root),scale=H?.notes||F.genres[song.genre]?.scale||[],written=nativeDetroit(song)||nativeStyles(song)||song.tracks.some(t=>t.soundOrigin),chords=written?{}:song.harmonyChords||{};
+function harmonyChapter(song,state){
+ const H=song.harmonyScale,roots=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+ const pc=roots.indexOf(song.root),scale=H?.notes||F.genres[song.genre]?.scale||[];
+ const {patterns,tracks}=state,key=song.keySelection,degree=n=>scale.indexOf((n-pc+12)%12);
+ const names=scale.map(x=>roots[(pc+x)%12]),all=i=>patterns.flatMap(p=>p.tracks[i].notes);
  const rows=[],features=[],outside=[];
- for(let i=0;i<16;i++){const t=song.tracks[i],ns=song.sections.flatMap(sec=>resolvedGuide(song)&&(muted.includes(i)||!sec.tracks.includes(i))?[]:sec.notes?.[i]||[]),unique=[...new Set(ns.filter(n=>n.pitches.length>1).map(n=>(written&&i===9?detroitVoicing(n.pitches):chordLabel(n.pitches))+': '+n.pitches.map(note).join(' – ')))];
-  if(unique.length)rows.push([tr(i)+' '+t.name,chords[i]?.shape||'Written chord',unique.slice(0,12).join('; ')+(unique.length>12?' (more in pattern tables)':''),resolvedGuide(song)&&i===12?'Simultaneous input pitches. See the T13 table for the assigned ARP mode.':chords[i]?.why||'Simultaneous notes provide harmonic color; inspect their interval relationships.']);
-  if(ns.length&&[7,9,10,11,12,13].includes(i)){const off=[...new Set(ns.flatMap(n=>n.pitches).filter(n=>!scale.includes(((n-pc)%12+12)%12)).map(n=>roots[n%12]))];if(off.length)outside.push(tr(i)+' '+off.join(', '));}
-  const mode=t.presetBytes?.[331],modeName=['OFF','TRUE','UP','DOWN','CYCL'][mode]||'Unknown';
-  if((t.soundOrigin||nativeStyles(song))&&modeName==='Unknown'&&ns.length)features.push([tr(i)+' '+t.name,'Unknown ARP mode','Check preset','The stored mode is outside the mapped range.']);
-  if(mode>0&&mode<=4&&ns.length&&!muted.includes(i)){
-   const a=state.tracks[i].arp;
-   const settings=[modeName,a.speed,'N.LEN '+(a.noteLength||'check'),a.range?'Range '+a.range:'Range unknown'];
-   features.push([tr(i)+' '+t.name,t.nativeArp?'Native ARP':'Retained preset ARP',settings.filter(Boolean).join(' · '),a.type]);
+ for(const t of tracks){
+  const i=t.i,original=song.tracks[i],ns=all(i),label=tr(i)+' '+t.name;
+  const unique=[...new Set(ns.filter(n=>n.pitches.length>1).map(n=>
+   (i===9?detroitVoicing(n.pitches):chordLabel(n.pitches))+' · '+n.pitches.map(note).join(' – ')))];
+  if(unique.length)rows.push([label,unique.slice(0,12).join(' / ')+(unique.length>12?' (more in pattern tables)':''),
+   t.arp.active?'These pitches feed the native ARP.':t.arp.enabled===null?'Check the source ARP mode.':'Compare the lowest written pitch with the bass.']);
+  if(pc>=0&&scale.length&&[7,9,10,11,12,13].includes(i)){
+   const off=[...new Set(ns.flatMap(n=>n.pitches).filter(n=>degree(n)<0).map(n=>roots[n%12]))];
+   if(off.length)outside.push(tr(i)+' '+off.join(', '));
   }
-  const u=state.tracks[i].voice;
-  if(u?.enabled)features.push([tr(i)+' '+t.name,'Native unison',u.amount+' voices · SPREAD '+u.spread+(ns.length&&!muted.includes(i)?'':' · inactive/muted'),t.voiceUnison?.why||'Check allocation against simultaneous notes.']);
- } 
- const arp={...song.tracks[12],voiceUnison:state.tracks[12].voice},arpMode=arp.presetBytes?.[331],arpModeName=['OFF','TRUE','UP','DOWN','CYCL'][arpMode]||'Unknown / unmapped';
- const arpRows=song.sections.map((sec,k)=>{const ns=sec.notes?.[12]||[],pitches=[...new Set(ns.flatMap(n=>n.pitches))].sort((a,b)=>a-b),active=ns.length&&sec.tracks.includes(12)&&!muted.includes(12),poly=ns.some(n=>n.pitches.length>1),held=ns.some(n=>n.pitches.length>1&&n.len>=2);let type=!active?'Inactive / silent':!([0,1,2,3,4].includes(arpMode))?'Unknown ARP mode · check preset':arpMode>0?(held?'Native ARP — held chord input':pitches.length>1?'Native ARP enabled — short / changing note inputs':'Native ARP enabled — single pitch input, not a melodic arpeggio'):poly?'Written chord trigs — ARP off':pitches.length>1?(song.arpPlan||song.arpInputTrack===12?'Sequenced multi-pitch arpeggio — ARP off':'Multi-pitch sequence — ARP off'):'Single-pitch sequence — not an arpeggio';return [sec.name,type,arpModeName,arp.voiceUnison?.enabled?arp.voiceUnison.amount+' voices / spread '+arp.voiceUnison.spread:arp.voiceUnison?'Off':'Unknown / inherited',active?ns.length:0,active?pitches.map(note).join(' · '):'—',active?ns.slice(0,12).map(n=>n.pitches.map(note).join('+')).join(' → ')+(ns.length>12?' …':''):'—'];});
- return `<section id="harmony"><h2>Harmony and performance / scales, chords, arpeggiators &amp; unison</h2><p><b>${e(song.root+' '+(H?.name||'genre scale'))}</b> — ${e(scale.map(x=>roots[(pc+x)%12]).join(' · '))}. ${e(H?.why||'This saved song uses its original genre scale.')}</p><p>A new composition chooses a genre-compatible scale and shares its pitch collection across pitched tracks. Sound rerolls retain the key and written notes. This is a compositional choice, not a change to the keyboard scale or chord-memory menu. For manual playing, open KEYBOARD SETUP and match ROOT and SCALE. Note labels use MIDI 60 = C4; the DN2 may label it C5.</p>${table(['Degree','Pitch class','Semitones from tonic'],scale.map((x,j)=>[j+1,roots[(pc+x)%12],x]))}${outside.length?`<p>Written notes outside the selected scale (e.g. manually edited, chromatic or legacy notes): ${e(outside.join('; '))}. Audition the tension in context.</p>`:''}<h3>Actual chord voicings</h3><p>Chord types vary within the genre. An inversion changes register and voice leading; a seventh or ninth increases color and voice cost; a fifth leaves more room for the low end. These are sequenced note groups, not stored Chord Memory entries. Existing presets may contain internal oscillator intervals that change the audible harmony.</p>${rows.length?table(['Track','Voicing family','Actual written pitches','Musical reason'],rows):written?'<p>No active simultaneous chord trigs in this export.</p>':'<p>No simultaneous chord trigs in this arrangement; the monophonic groove and negative space are intentional.</p>'}<h3>T13 Arpeggio — pattern-by-pattern</h3><p>ARP is optional. The table distinguishes the native ARP switch from an explicit sequence of different written chord tones, a single-pitch pulse, and an inactive track. Values describe encoded intent, not an independent hardware read-back. Check the track index for retained ARP settings on any other tracks.</p>${song.arpPlan&&!written?`<p><b>T13 chord family: ${e(song.arpPlan.shape)}</b> — ${e(song.arpPlan.why)}. The table below shows the actual written sequence; hardware direction follows the native mode if enabled.</p>`:''}${table(['Pattern','Sequencing method','Native ARP mode','Unison','Active trigs','Written pitches','First 12 trigs in order'],arpRows)}<h3>Arpeggiator and voice setup</h3>${features.length?table(['Track','Technique','Actual programmed / retained settings','Why'],features):song.tracks.some(t=>t.soundOrigin)?'<p>No active arp or unison confirmed. Inherited settings require a device check.</p>':resolvedGuide(song)?'<p>No active ARP or unison in this export.</p>':'<p>No newly programmed ARP or unison on this song. The density and voice budget favor individual trigs.</p>'}<p>Held chords on an ARP track feed the hardware arpeggiator, which plays their pitches in sequence. Switching to a preset without ARP can make those inputs sound as held chords. Native unison stacks voices on one pitch. The DN2 shares 16 voices: a four-note chord with two-voice unison can demand eight voices. Generated unison is limited to a single-note track at two voices unless previous settings are retained. Release tails can still cause voice stealing. Older captured kits may inherit destination voice settings. MIDI preview/export represents input trigs, not the hardware arpeggiator output.</p><h3>Try it on the DN2</h3><ol><li>Solo a chord track. Move its lowest note up an octave in NOTE EDIT and compare the room available for bass.</li><li>Solo an ARP track if present. Toggle ARP off and on; compare UP, DOWN and CYCL with a 1/16 rate and short N.LEN.</li><li>On a single-note lead, open VOICE SETUP. Compare unison off with V.AMNT 2 and modest SPREAD. Listen for voice stealing when the other tracks return.</li><li>Compare the same tonic in natural minor and Dorian or Phrygian by changing the relevant scale degree. Notice the difference in mood.</li></ol><p class="muted">Native ARP and kit voice setup use community-measured mappings, not an official SysEx API. Hardware behavior remains to be auditioned. References: <a href="https://www.knobwerk.com/en/digitone2/manual/044_9.7_97-arpeggiator-menu.md">Digitone II ARP manual</a>, <a href="https://www.knobwerk.com/en/digitone2/manual/036_8.5_85-modes.md">keyboard setup</a>, <a href="https://github.com/xrcstrecords/syxgrid-digitone-ii">SYXGRID format research</a>.</p></section>`;
+  const a=t.arp,u=t.voice;
+  if(a.enabled===null&&t.active)features.push([label,'Unknown ARP mode','Check preset','No verified mode is available.']);
+  if(a.active){
+   const settings=[a.mode,'SPEED '+(a.speed||'check'),'N.LEN '+(a.noteLength||'check'),'RANGE '+(a.range??'check'),
+    'LEN '+(a.length??'check'),a.steps?'all steps on':'check step mask',a.offsets?'OFS 0 throughout':'check offsets'];
+   const matches=original.nativeArp&&['mode','speed','range','noteLength'].every(k=>a[k]===original.nativeArp[k]);
+   features.push([label,matches?'Native ARP':original.nativeArp?'Native ARP · settings differ from plan':'Retained preset ARP',settings.join(' · '),a.type]);
+  }
+  if(u?.enabled)features.push([label,'Native unison',u.amount+' voices · SPREAD '+u.spread+(t.active?'':' · inactive/muted'),
+   'Check allocation against simultaneous notes.']);
+ }
+
+ const arpRows=patterns.map(p=>{
+  const {notes:ns,arp:a,voice:u}=p.tracks[12],pitches=[...new Set(ns.flatMap(n=>n.pitches))].sort((a,b)=>a-b);
+  let type='Inactive / silent';
+  if(ns.length){
+   if(a.enabled===null)type='Unknown ARP mode · check preset';
+   else if(a.enabled)type=a.held?'Native ARP — held chord input':a.varied?'Native ARP enabled — short / changing note inputs':'Native ARP enabled — single pitch input';
+   else if(ns.some(n=>n.pitches.length>1))type='Written chord trigs — ARP off';
+   else if(a.varied)type=a.type==='Written arpeggio, ARP off'?'Sequenced multi-pitch arpeggio — ARP off':'Multi-pitch sequence — ARP off';
+   else type='Single-pitch sequence — not an arpeggio';
+  }
+  return [p.slot+' · '+p.name,type,a.mode??'Unknown / unmapped',u?.enabled?u.amount+' voices / spread '+u.spread:u?'Off':'Unknown / inherited',
+   ns.length,pitches.map(note).join(' · ')||'—',ns.slice(0,12).map(n=>n.pitches.map(note).join('+')).join(' → ')+(ns.length>12?' …':'')||'—'];
+ });
+
+ // Compare individual melodic gestures with the last bass attack in the same
+ // slot. This is a pitch reference, without inferring a sounding bass tail.
+ const movement=[];
+ for(const p of patterns){
+  const bass=p.tracks[7].timeline;
+  const lead=[10,9,12,11,13].find(i=>p.tracks[i].active);
+  if(lead===undefined&&!bass.length)continue;
+  const i=lead??7,line=p.tracks[i].timeline;
+  if(!line.length)continue;
+  const ns=line.map(x=>x.note),attack=line.find(x=>x.position>=bass[0]?.position)??line[0],n=attack.note;
+  const low=i===7?null:bass.filter(b=>b.position<=attack.position).at(-1)?.note;
+  const phrase=ns.slice(0,5).map(x=>x.pitches.map(note).join('+')).join(' → ');
+  const pitch=n.pitches[0],delta=low?((pitch-low.pitches[0])%12+12)%12:null;
+  const resolution=ns.findIndex((x,j)=>j>0&&x.pitches[0]%12===pc&&ns[j-1].pitches[0]%12!==pc);
+  const end=ns.at(-1).pitches[0];
+  movement.push([p.slot,tr(i)+' · '+phrase,
+   low?note(low.pitches[0])+' at step '+(low.step+1)+' → '+note(pitch)+' at step '+(n.step+1)+' · '+delta+' semitones within the octave':'—',
+   resolution>0?note(ns[resolution-1].pitches[0])+' → '+note(ns[resolution].pitches[0])+' reaches the tonic at step '+(ns[resolution].step+1):
+   note(end)+(end%12===pc?' ends on the tonic':' leaves the phrase open against the tonic')]);
+ }
+
+ const keyboards=[];
+ for(const p of patterns){
+  const groups=new Map();
+  for(const t of p.tracks){
+   const k=t.keyboard;
+   const label=JSON.stringify([typeof k?.root==='string'?k.root:'Check',typeof k?.scale==='string'?k.scale:'Check',
+    k?.perTrack==null?'Check':k.perTrack?'Per track':'Per pattern']);
+   if(!groups.has(label))groups.set(label,[]);
+   groups.get(label).push(tr(t.i));
+  }
+  for(const [label,parts] of groups)keyboards.push([p.slot,parts.length===16?'All tracks':parts.join(' '),...JSON.parse(label)]);
+ }
+ const hasKeyboard=keyboards.some(row=>row[2]!=='Check'||row[3]!=='Check');
+ const keyText=key?`Root selection · ${key.root??'retained'}. Scale selection · ${key.scale??'retained'}. ${key.why||''}`:'The saved key supplies the pitch reference.';
+ return `<section id="harmony"><h2>Harmony and performance / scales, chords, arpeggiators &amp; unison</h2>
+ <p><b>${e(song.root+' '+(H?.name||'genre scale'))}</b> — ${e(names.join(' · '))}. ${e(keyText)} ${e(H?.why||'')}</p>
+ <h3>Keyboard setup</h3>
+ ${hasKeyboard?table(['Slot','Tracks','Decoded ROOT','Decoded SCALE','Scope'],keyboards):'<p>Native ROOT and SCALE are unconfirmed. The selected key describes the written notes. Check the stored keyboard settings on the device.</p>'}
+ <p>The sequencer stores each input pitch separately. Changing the keyboard layout affects how you enter the next notes.
+ On the Digitone II, press FUNC + KEYBOARD and hold FUNC for CONFIG. Check whether ROOT and SCALE apply per track or per pattern.
+ ${state.key.panel?'For manual entry match ROOT '+e(song.root)+' and SCALE '+e(state.key.panel)+'.':'An exact panel scale has not been confirmed for this selection. In chromatic mode use the pitches below.'}
+ This study uses MIDI 60 = C4. Check octave labels on your device.</p>
+ ${table(['Degree','Pitch class','Semitones from tonic','Distance to next degree'],scale.map((x,j)=>[j+1,names[j],x,(scale[j+1]??12)-x]))}
+ ${outside.length?`<p>Written notes outside the selected scale · ${e(outside.join(' / '))}. Check each against the following attack. A chromatic neighbor may add tension. The pitches alone cannot establish intent.</p>`:''}
+ <h3>Motifs and harmonic movement</h3>
+ ${movement.length?table(['Slot','Opening input figure','Most recent T08 attack → first matching or later lead step','Listen for resolution'],movement):'<p>No active pitched figure in this export.</p>'}
+ <p>Follow the first written pitch through each figure. An octave or fifth above the bass often reinforces it. A semitone rubs against it. Try holding that friction for one extra step before moving back to the root. The table compares attacks over one master pass before swing and reports local step numbers. Release and tuning determine which notes you hear together.</p>
+ <h3>Actual chord voicings</h3>
+ <p>Moving the lowest voice up an octave opens room below. Adding a seventh increases color and voice cost. These groups are written into the sequencer. Chord Memory and internal oscillator intervals are separate.</p>
+ ${rows.length?table(['Track','Actual written pitches','Listening check'],rows):'<p>No active simultaneous chord trigs in this export.</p>'}
+ <h3>T13 · ${e(tracks[12].name)} — pattern-by-pattern</h3>
+ ${song.arpDecision?.why?`<p>Generation rationale · ${e(song.arpDecision.why)} Check the final input and switch state below after any sound changes or mutes.</p>`:''}
+ ${table(['Pattern','Sequencing method','Native ARP mode','Unison','Active trigs','Written pitches','First 12 trigs in order'],arpRows)}
+ <h3>Arpeggiator and voice setup</h3>
+ ${features.length?table(['Track','Technique','Decoded settings','Listening check'],features):'<p>No active ARP or unison confirmed. Check inherited settings on the device.</p>'}
+ <p>Held pitches supply the hardware arpeggiator. A sound change can turn them back into simultaneous notes. Native unison stacks voices on one pitch. The Digitone II shares 16 voices. A four-note chord with two-voice unison can demand eight before release tails. The MIDI preview and export carry input trigs.</p>
+ <p>Try muting T08, moving the lowest chord note up an octave in NOTE EDIT, then bringing T08 back. On a single-note lead compare unison off with V.AMNT 2 and modest SPREAD. Listen for missing tails when the full arrangement returns.</p>
+ <p class="muted">See the Digitone II OS 1.12 manual §§8.5.2 and 9.7 and Appendix E. Preset and voice data use version-dependent community mappings. Check the behavior by ear.</p></section>`;
 }
 // Use the same active events, quantization and lock planner as the native writer.
 // The hardware interpretation still requires read-back and listening.
@@ -330,7 +412,7 @@ function make(song,context={}){if(!song||song.tracks?.length!==16)throw Error('G
  const slots=state.patterns.map(p=>p.slot), verified=state.patterns.filter(p=>p.verified).map(p=>p.slot);
  const parts={}, render=()=>Course.render(song,state,context,parts,{e,tr,table,note});
  if(context.depth==='quick')return render();
- song={...song,sections:song.sections.map((sec,k)=>{
+ song={...song,tracks:song.tracks.map((t,i)=>i===12?{...t,name:state.tracks[i].name}:t),sections:song.sections.map((sec,k)=>{
   const rows=state.patterns[k].tracks;
   return {...sec,tracks:rows.filter(t=>t.active).map(t=>t.i),notes:rows.map(t=>{
    const original=new Map(F.sectionNotes(song,t.i,k).map(n=>[n.step,n]));
@@ -342,7 +424,7 @@ function make(song,context={}){if(!song||song.tracks?.length!==16)throw Error('G
   rootIndex=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),
   scaleNames=rootIndex>=0?scale.map(x=>note((rootIndex+x)%12).replace(/-1$/,'')).join(' · '):'Unknown';
  parts.intro=genreIntroduction(song);
- parts.harmony=harmonyChapter(song,muted,state);
+ parts.harmony=harmonyChapter(song,state);
  parts.motion='<p>'+e(resolved?resolvedMotion(song,muted):'Inspect the per-pattern lock values and the stored modulation settings independently.')+'</p>';
  let html='';
 if(acid)html+=acidChapter(song,slots,muted);

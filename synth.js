@@ -57,7 +57,7 @@ function refine(song){const p=styles[song.genre],g=Study.profiles[song.genre],r=
   t.machine=machines[m];t.recipe={engine:m,params:v};t.soundDesign=labels[i];t.presetName=('TTW '+String(i+1).padStart(2,'0')+' '+roles[i]).toUpperCase().slice(0,16).trimEnd();for(const [cc,id] of [[16,74],[17,75],[81,104],[30,93],[31,94]])t.cc[cc]=v[id];t.mod=Math.round(a[14]*complex);
  }
  // Composed motifs: choose a rhythm family once, then develop it per section.
- const root=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),scale=song.harmonyScale?.notes||Fscale(song.genre),pc=(d,base)=>base+root+scale[(d%7+7)%7]+12*Math.floor(d/7),bassRoot=30+(root+6)%12;
+ const root=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].indexOf(song.root),scale=song.harmonyScale?.notes||Fscale(song.genre),pc=(d,base)=>base+root+Layout.degree(scale,d),bassRoot=30+(root+6)%12;
  const mk=(step,pitches,vel,len,micro=0)=>({step,pitches:Array.isArray(pitches)?pitches:[pitches],vel,len:Math.min(len,song.steps-step-.15),micro});
  const motif=pick([[0,0,2,4],[0,2,0,4],[0,4,2,0],[0,0,4,2],[0,2,4,2],[0,4,0,2]]),rhythms={bass:pick(g.bass),stab:pick(g.stab),lead:pick(g.lead),arp:pick(g.arp)};
  const progress=mel?pick([[0,0,5,3],[0,3,5,4],[0,5,3,4]]):det?pick([[0,0,0,3],[0,0,3,0],[0,0,0,0]]):[0,0,0,0];
@@ -76,7 +76,7 @@ function refine(song){const p=styles[song.genre],g=Study.profiles[song.genre],r=
    const shifted=(arr,delta=0)=>arr.map(x=>(x+delta+16)%16).sort((a,b)=>a-b);
    const bassSteps=k===3?shifted(rhythms.bass,1):k===4&&last?shifted(rhythms.bass,2):rhythms.bass;
    for(let s of [2,6,10,14])add(1,s,bassRoot,j(66,3),hard?1.25:dub?1.4:1.1);
-   bassSteps.forEach((s,jj)=>{let d=hard||dub||hyp||minimal||industrial?(last&&jj===bassSteps.length-1&&k===4?4:0):motif[jj%4];let pitch=bassRoot+scale[(d+degree)%7];while(pitch>45)pitch-=12;add(2,s,pitch,j(jj===0?99:85,4),p.gate)});
+   bassSteps.forEach((s,jj)=>{let d=hard||dub||hyp||minimal||industrial?(last&&jj===bassSteps.length-1&&k===4?4:0):motif[jj%4];let pitch=bassRoot+Layout.degree(scale,(d+degree)%7);while(pitch>45)pitch-=12;add(2,s,pitch,j(jj===0?99:85,4),p.gate)});
    let stabs=k===2?rhythms.stab.slice(0,1):k===4&&last?shifted(rhythms.stab,2):rhythms.stab;
    stabs.forEach((s,jj)=>{if(dub&&jj>0&&(phrase===1||k===5))return;add(7,s,chordNotes,j(jj===0?83:72,4),dub?1.1:hard?.45:mel?1.5:.7)});
    let leads=k===2?rhythms.lead.slice(0,Math.max(1,rhythms.lead.length-1)):k===4?shifted(rhythms.lead,1):rhythms.lead;

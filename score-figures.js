@@ -51,6 +51,7 @@ function lockMap(t){
  return map;
 }
 function bars(p,start,count){
+ if(active(p).some(t=>t.clock?.perTrack))return `${p.slot} · local steps ${start+1}–${start+count}`;
  const begin=1+start/16,end=(start+count)/16;
  return `${p.slot} · ${begin===end?'bar '+begin:'bars '+begin+'–'+end}`;
 }
@@ -70,6 +71,11 @@ function grid(s,p,rows,start,count,focus){
   const i=t.i,y=29+j*dy,c=color(i),locks=lockMap(t);
   body+=label(8,y+17,tr(i),c,'start',13,750)+label(44,y+17,s.tracks[i].name,ink,'start',12);
   body+=each(count/4,b=>box(left+cw*b*4+2,y+2,cw*4-4,dy-6,b%2?soft:'#ebece6'));
+  const last=t.clock?.steps??p.steps;
+  if(last<start+count){
+   const from=Math.max(last,start);
+   body+=box(left+cw*(from-start),y+2,cw*(start+count-from),dy-6,rule);
+  }
   for(const n of t.notes){
    if(n.step<start||n.step>=start+count)continue;
    const x=left+cw*(n.step-start),params=locks.get(n.step),l=params?' · '+params.join(' · '):'';
@@ -87,7 +93,8 @@ function grid(s,p,rows,start,count,focus){
  const key=numbered?'Each number is velocity. Read the short underline as a relative accent.':
   gates?'Vertical ticks mark attacks. Horizontal gates show written lengths clipped at the right edge. Envelope tails and delay returns may extend further.':
   'Darker blocks mark stronger velocities within a row. Numbers show the pitch count of a chord.';
- const cap=key+(locked?' A dark top edge marks a lock.':'')+' Step columns omit timing shifts.';
+ const cap=key+(locked?' A dark top edge marks a lock.':'')+' Step columns omit timing shifts.'+
+  (rows.some(t=>t.clock?.perTrack)?' Read each track on its own clock. Gray tails lie beyond the local length. See the cycle diagram for repeats.':'');
  return fig(`${focus} · ${bars(p,start,count)}`,cap,932,height,body,rows.map(t=>`${tr(t.i)} at steps ${t.notes.filter(n=>n.step>=start&&n.step<start+count).map(n=>n.step+1).join(', ')||'none'}`).join('. '));
 }
 function pattern(s,k){
@@ -100,7 +107,7 @@ function focusGrid(s,ids,title){
  const p=best(s.patterns,p=>rows(p).length*1000+sum(rows(p),t=>t.notes.length));
  if(!p||!rows(p).length)return '';
  const graphs=Array.from({length:p.steps/16},(_,b)=>grid(s,p,rows(p),16*b,16,title));
- return graphs[0]+(graphs.length>1?detail(`Read ${graphs.length===2?"bar 2":"bars 2–"+graphs.length} of ${p.slot}`,graphs.slice(1).join('')):'');
+ return graphs[0]+(graphs.length>1?detail(`Continue the local grid in ${p.slot}`,graphs.slice(1).join('')):'');
 }
 const rhythm=s=>focusGrid(s,[0,1,2,3,4,5,6],'Drums');
 function lowEnd(s){
@@ -126,10 +133,10 @@ function lowEnd(s){
 function roll(s,i){
  const p=best(s.patterns,p=>p.tracks[i]?.active?sum(p.tracks[i].notes,n=>n.pitches.length):0),t=p?.tracks[i];
  if(!t?.active)return '';
- const c=color(i),left=74,w=868,span=Math.min(32,p.steps),cw=w/span;
+ const steps=t.clock?.steps||p.steps,c=color(i),left=74,w=868,span=Math.min(32,steps),cw=w/span;
  const graphs=[];
- for(let start=0;start<p.steps;start+=span){
-  const count=Math.min(span,p.steps-start),end=start+count;
+ for(let start=0;start<steps;start+=span){
+  const count=Math.min(span,steps-start),end=start+count;
   const notes=t.notes.filter(n=>n.step<end&&n.step+n.len>start);
   if(!notes.length)continue;
   const pitches=[...new Set(notes.flatMap(n=>n.pitches))].sort((a,b)=>b-a);
@@ -161,6 +168,110 @@ function harmony(s){
   const graph=roll(s,t.i);
   return j===0?graph:detail(`${tr(t.i)} ${t.name} · input notes and gates`,graph);
  }).join('');
+}
+// One octave relative to the selected root. Restrict counts to pitched roles
+// so a percussion trigger cannot masquerade as a chromatic harmony.
+function scale(s){
+ const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],root=names.indexOf(s.key?.root);
+ if(root<0||!s.key.notes.length)return '';
+ const voiced=[7,9,10,11,12,13].filter(i=>s.tracks[i].active);
+ const counts=voiced.map(i=>{
+  const row=Array(12).fill(0);
+  for(const p of s.patterns)for(const n of p.tracks[i].notes)for(const pitch of n.pitches)row[(pitch-root+12)%12]++;
+  return row;
+ });
+ const cx=j=>121+65*j;
+ let body=label(12,26,'Pitch',ink,'start',14,700)+label(12,57,'Semitones')+label(12,86,'Degree');
+ body+=each(12,j=>{
+  const degree=s.key.notes.indexOf(j);
+  return box(cx(j)-29,6,58,29,degree===0?ink:degree<0?soft:teal)+
+   label(cx(j),26,names[(root+j)%12],degree<0?muted:'white','middle',15,700)+
+   label(cx(j),57,j,muted,'middle')+label(cx(j),86,degree<0?'—':degree+1,ink,'middle',14,650);
+ });
+ voiced.forEach((i,k)=>{
+  const y=98+k*31;
+  body+=label(12,y+19,tr(i),color(i),'start',14,700);
+  body+=each(12,j=>{
+   const num=counts[k][j], c=s.key.notes.includes(j)?color(i):rust;
+   return box(cx(j)-29,y,58,26,num?c:soft)+label(cx(j),y+18,num||'·',num?'white':muted,'middle',14);
+  });
+ });
+ return fig(`${s.key.root} · ${s.key.name||'pitch collection'}`,
+  'Read from the tonic across one octave. Dark cells in the top row are available degrees. Track rows count written pitches across one pass through each slot. A dash above a count marks a pitch outside the scale.',875,104+31*voiced.length,body);
+}
+function chord(s){
+ const rows=[];
+ for(const i of [9,11,12,13,10])for(const p of s.patterns){
+  const n=p.tracks[i].notes.find(x=>x.pitches.length>1&&!rows.some(r=>r.i===i&&String(r.n.pitches)===String(x.pitches)));
+  if(n&&rows.length<5)rows.push({i,p,n,pitches:[...n.pitches].sort((a,b)=>b-a)});
+ }
+ if(!rows.length)return '';
+ const count=Math.max(...rows.map(r=>r.pitches.length)),width=Math.max(3,rows.length)*176;
+ let body='';
+ rows.forEach(({i,p,n,pitches},j)=>{
+  const x=width*(j+.5)/rows.length;
+  body+=label(x,23,`${p.slot} · ${tr(i)} · step ${n.step+1}`,ink,'middle',14,650);
+  pitches.forEach((pitch,k)=>{
+   const y=38+(count-pitches.length+k)*34;
+   body+=box(x-70,y,140,29,color(i))+label(x-46,y+20,note(pitch),'white','start',14,700)+
+    label(x+47,y+20,'+'+(pitch-pitches.at(-1)),'white','end',14);
+  });
+ });
+ return fig('Chord spacing','Each stack is one simultaneous input. Read upward from the lowest pitch. The number beside each note gives its distance in semitones above that bass. An ARP can split these inputs in time.',width,45+34*count,body);
+}
+function arpeggio(s){
+ const seen=new Set(),graphs=[];
+ for(const p of s.patterns)for(const t of active(p)){
+  const a=t.arp,c=a?.cycle;
+  if(!c||seen.has(t.i))continue;
+  seen.add(t.i);
+  const pitches=[...new Set(c.input)].sort((a,b)=>b-a),cw=460/c.order.length;
+  let body=label(15,23,'Input',ink,'start',14,700)+label(175,23,'First pass · '+a.mode+' · '+a.speed,ink,'start',14,700);
+  pitches.forEach((pitch,j)=>{
+   const y=36+32*j;
+   body+=box(15,y,125,26,color(t.i))+label(77,y+18,note(pitch),'white','middle',14,650)+line(175,y+26,635,y+26);
+   c.order.forEach((n,k)=>{
+    if(n!==pitch)return;
+    const x=175+k*cw;
+    body+=box(x,y,cw-4,26,teal)+label(x+(cw-4)/2,y+18,k+1,'white','middle',14,700);
+   });
+  });
+  graphs.push(fig(`${p.slot} · ${tr(t.i)} · step ${c.step+1} · ${c.input.map(note).join(' + ')}`,
+   `Expected opening order at 1× on a straight grid — ${c.order.map(note).join(' → ')}. Numbers count attacks. Cell width shows one SPEED interval. N.LEN ${a.noteLength} sets the gate. Check retrigger phase, turnarounds and release on the device.`,650,42+32*pitches.length,body));
+ }
+ return graphs.join('');
+}
+// A separate master-time view keeps stored event tables and manual input
+// instructions in track steps, even when a shorter lane loops several times.
+function cycles(s){
+ const valid=c=>c?.speed>0&&c.speed<=2&&c.steps>=1&&c.steps<=128&&c.master>0;
+ const p=s.patterns.find(slot=>active(slot).some(t=>{
+  const c=t.clock;
+  return valid(c)&&c.perTrack&&(c.steps!==c.master||c.speed!==1);
+ }));
+ if(!p)return '';
+ const tracks=active(p).filter(t=>valid(t.clock));
+ const master=tracks[0].clock.master;
+ if(!Number.isFinite(master)||master>128)return '';
+ const width=716,x=n=>204+width*n/master,h=44+tracks.length*35;
+ let body=label(12,20,'Track clock',ink,'start',14,650);
+ for(let n=0;n<master;n+=master<=32?4:16){
+  body+=label(x(n),20,n+1,muted,'middle')+line(x(n),28,x(n),h-4);
+ }
+ tracks.forEach((t,j)=>{
+  const c=t.clock,period=c.steps/c.speed,y=30+j*35;
+  body+=label(12,y+18,`${tr(t.i)} · ${c.steps} steps · ${c.speed}×`,color(t.i),'start',14,650);
+  for(let k=0;k*period<master;k++){
+   const start=k*period;
+   body+=box(x(start),y,Math.max(0,x(Math.min(master,start+period))-x(start)-1),25,k%2?rule:soft)+line(x(start),y,x(start),y+25,ink,1.5);
+   for(const n of t.notes){
+    const pos=start+n.step/c.speed;
+    if(n.step<c.steps&&pos<master)body+=hit(tip(n),line(x(pos),y+6,x(pos),y+21,color(t.i),3));
+   }
+  }
+ });
+ return fig(`${p.slot} · repeating track cycles`,
+  'One master pass in straight 1× sixteenths. Alternating bands mark successive passes of the stored track. Colored strokes show expected attacks before swing and timing offsets. The event tables retain the local step numbers.',940,h,body);
 }
 function timing(s){
  const examples=[];
@@ -202,7 +313,7 @@ function modulation(s){
   const width=676,left=216,cw=width/p.steps;
   for(let begin=0;begin<lanes.length;begin+=10){
    const group=lanes.slice(begin,begin+10),height=36+group.length*54;
-   let body=each(p.steps/16,j=>line(left+16*j*cw,25,left+16*j*cw,height-5)+label(left+16*j*cw+4,17,`Bar ${j+1}`,muted));
+   let body=each(p.steps/16,j=>line(left+16*j*cw,25,left+16*j*cw,height-5)+label(left+16*j*cw+4,17,`Step ${16*j+1}`,muted));
    group.forEach((l,j)=>{
     const y=76+j*54,c=color(l.i),values=l.values.map(q=>q.value);
     body+=label(8,y-27,`${tr(l.i)} → ${l.name}`,c,'start',13,680)+
@@ -358,7 +469,7 @@ function comparison(s,k){
 }
 function arrangement(s){
  const left=172,w=738,row=21,cell=w/s.patterns.length;
- const counts=s.patterns.map(p=>sum(active(p),t=>t.notes.length));
+ const counts=s.patterns.map(p=>sum(active(p),t=>t.timeline.length));
  const densities=s.patterns.map((p,j)=>counts[j]*16/p.steps);
  const max=Math.max(1,...densities);
  const points=densities.map((d,j)=>[left+cell*(j+.5),110-54*d/max]);
@@ -376,7 +487,7 @@ function arrangement(s){
   const y=166+row*t.i;
   b+=label(10,y+13,tr(t.i),color(t.i),'start',13,700)+label(46,y+13,t.name,ink,'start',12);
   s.patterns.forEach((p,j)=>{
-   const count=p.tracks[t.i].notes.length,x=left+cell*j;
+   const count=p.tracks[t.i].timeline.length,x=left+cell*j;
    b+=box(x+1,y,cell-3,row-3,count?color(t.i):soft);
    if(count)b+=label(x+cell/2,y+13,count,'white','middle',12,670);
   });
@@ -392,7 +503,7 @@ function arrangement(s){
   x+=width;
  }
  return fig('Track activity and suggested timeline',
-  'Each colored cell counts trigs per pattern, including one per chord. Blank cells have no written trigs. The upper curve uses trig density as a rough energy cue. The bottom strip scales by suggested duration in bars. Loop counts are performance suggestions, independent of hardware Song Mode.',
+  'Cells count input attacks in one master pass, including shorter track repeats and one attack per chord. The upper curve uses attack density as a rough energy cue. The bottom strip scales by suggested duration in bars. Loop counts are performance suggestions, independent of hardware Song Mode.',
   922,y+34,b,s.patterns.map((p,j)=>`${p.slot} ${p.name} · ${counts[j]} trigs · repeat ${p.loops} times`).join('. '));
 }
 function voices(s){
@@ -446,6 +557,6 @@ function mix(s){
  }
  return out+fig('Compressor paths by pattern','Detector input governs the gain control. The selected tracks carry the processed signal when they play. The mask can include silent tracks. Confirm gain reduction by listening and watching the device.',840,y+4,b);
 }
-root.ScoreFigures={css,color,rhythm,lowEnd,roll,harmony,synthesis,envelopes,modulation,timing,pattern,comparison,arrangement,mix,voices};
+root.ScoreFigures={css,color,rhythm,lowEnd,roll,harmony,scale,chord,arpeggio,cycles,synthesis,envelopes,modulation,timing,pattern,comparison,arrangement,mix,voices};
 if(typeof module!=='undefined')module.exports=root.ScoreFigures;
 })(typeof window!=='undefined'?window:globalThis);

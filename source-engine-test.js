@@ -108,6 +108,18 @@ assert.deepEqual(pinned.tracks[7].presetBytes,base.tracks[7].presetBytes);
 assert.equal(pinned.root,base.root);
 pinned.sections.forEach((s,k)=>assert.deepEqual(s.notes[7],base.sections[k].notes[7]));
 assert.throws(()=>change(fromScratch,{newSong:A.plan('Detroit',9,50,{bars:2}),keepSequences:[7]}),/bar length/);
+// A retained kit's reservations must be considered before scratch T13 is
+// committed. Keep the source record untouched and print the chord tones.
+const reserved=structuredClone(kit);
+reserved.voices[1].allocation=16;
+const leader=A.plan('Classic Techno',29,75);
+const available=create(leader,fromScratch);
+assert(available.tracks[12].nativeArp);
+const limited=create(leader,choose(7,pattern),{kits:{H15:reserved}});
+assert.equal(limited.tracks[12].presetBytes[331],0);
+assert(limited.sections.flatMap(s=>s.notes[12]).length>0);
+assert(limited.sections.every(s=>s.notes[12].every(n=>n.pitches.length===1)));
+assert.deepEqual(limited.tracks[7].presetBytes,reserved.presets[1]);
 const seq=change(choose(7,pattern),{soundTracks:[],sequenceTracks:[7],sequenceSeed:22,kits:{}});
 assert.deepEqual(Swap.differences(base,seq),[]);
 assert.notDeepEqual(seq.sections.map(s=>s.notes[7]),base.sections.map(s=>s.notes[7]));

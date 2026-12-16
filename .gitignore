@@ -4,6 +4,9 @@ forge-sound-library*.json
 # Techno Trainwreck — private local reference materials
 /References/
 
+# Local Codex configuration
+.codex/
+
 # Hardware captures, backups and exports
 *.syx
 *.mid

@@ -117,7 +117,7 @@ function checkStructure(s){
   for(const [b,d] of s.genreCore.progression.entries()){
    const root=(tonic+s.harmonyScale.notes[d])%12;
    assert.equal(bar(groove[7],b)[0].pitches[0]%12,root);
-   for(const i of [9,11])for(const n of bar(s.sections[4].notes[i],b))assert.equal(n.pitches[0]%12,root);
+   for(const i of [9,11])for(const n of bar(F.timedNotes(s,i,4),b))assert.equal(n.pitches[0]%12,root);
   }
  }
  const native=s.tracks[12].nativeArp,inputs=s.sections.flatMap(x=>x.notes[12]);
@@ -141,7 +141,9 @@ function checkStructure(s){
     if(i===8)assert(ns[0].some(x=>x.step===n.step-1));
    }
    const count=n.pitches.length*(s.tracks[i].voiceUnison?.enabled?2:1);
-   events.push([n.step,count],[n.step+n.len,-count]);
+   const clock=sec.clocks?.[i]||{speed:1,steps:s.steps};
+   for(let position=n.step;position<s.steps*clock.speed;position+=clock.steps)
+    events.push([position/clock.speed,count],[(position+n.len)/clock.speed,-count]);
   }
   let live=0;
   for(const [,v] of events.sort((a,b)=>a[0]-b[0]||a[1]-b[1]))maxGates=Math.max(maxGates,live+=v);

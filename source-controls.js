@@ -12,7 +12,7 @@ function mount({changed,apply}){
  const global=el('soundSource'),amount=el('soundAmount'),base=el('hybridBase');
  const rows=all.map(i=>{
   const parent=document.createElement('div'),name=document.createElement('strong');
-  parent.className='part';name.textContent=tag(i)+' '+root.Forge.layout[i][0];parent.append(name);
+  parent.className='part';name.textContent=tag(i)+' '+(i===12?'Upper part':root.Forge.layout[i][0]);parent.append(name);
   function control(type,id,label){
    const node=document.createElement(type);node.id=id+i;node.setAttribute('aria-label',tag(i)+' '+label);
    parent.append(node);return node;

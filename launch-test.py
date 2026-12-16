@@ -3,7 +3,7 @@ No hardware needed: MIDI requests reject intentionally; assets are read normally
 from file URLs or served by Playwright at a synthetic HTTPS origin.
 """
 from pathlib import Path
-import os, shutil, sys, mimetypes, re, json
+import sys, mimetypes, re, json
 from urllib.parse import urlparse, unquote
 from playwright.sync_api import sync_playwright
 
@@ -23,7 +23,7 @@ def serve(route):
     route.fulfill(status=200, body=asset.read_bytes(), content_type=mimetypes.guess_type(name)[0] or 'application/octet-stream')
 
 with sync_playwright() as pw:
-    b = pw.chromium.launch(executable_path=os.environ.get('TRAINWRECK_CHROMIUM') or shutil.which('chromium') or None, args=['--no-sandbox'])
+    b = pw.webkit.launch()
     inline = "--inline" in sys.argv
     # --inline exercises script order and UI when browser navigation is unavailable;
     # it is not a file-origin or HTTPS integration test.
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
             else:
                 page.goto(SITE+entry if hosted else (ROOT/entry).as_uri(), wait_until='load')
             page.wait_for_function("document.querySelector('#autoScanState').textContent.includes('Simulated MIDI permission denied') && !document.querySelector('#generate').disabled")
-            assert '1.2.0' in page.title()
+            assert '1.3.0' in page.title()
             assert page.evaluate('song.tracks.length') == 16
             assert page.evaluate('song.sections.length') == 6
             assert not page.locator('#nativeAuto').is_enabled()

@@ -77,14 +77,22 @@ function voice(t,p,i,matched){
  }
  return N.readVoice(p,i);
 }
-function arp(t,notes,written){
+// An enabled ARP switch alone says nothing about the input or the playback
+// order. Interpret only the combinations supported by the native writer.
+function arp(t,notes,written,clock=null){
  const b=t.presetBytes,mode=['OFF','TRUE','UP','DOWN','CYCL'][b?.[331]]??null;
  const enabled=mode===null?null:mode!=='OFF';
  const speed=enabled?({9:'1/8',13:'1/16'}[b[332]]??null):null;
  const noteLength=enabled?({14:'1/32',30:'1/16'}[b[334]]??null):null;
  const range=enabled&&b[333]===0?1:null;
+ const length=enabled&&b[335]===15?16:null;
+ const steps=length&&b[336]===255&&b[337]===255?Array.from({length},(_,j)=>j+1):null;
+ const offsets=length&&b.length>=354&&b.slice(338,354).every(x=>x===0)?Array(length).fill(0):null;
  const varied=new Set(notes.flatMap(n=>n.pitches)).size>1, poly=notes.some(n=>n.pitches.length>1);
- const held=notes.some(n=>n.pitches.length>1&&n.len>=2);
+ const held=notes.some(n=>new Set(n.pitches).size>1&&n.len>=2);
+ const spacing=speed==='1/8'?2:speed==='1/16'?1:null;
+ const playable=!!(enabled&&spacing&&steps&&offsets&&range&&notes.some(n=>
+  new Set(n.pitches).size>1&&n.len>spacing));
  let type;
  if(!notes.length)type='No input trigs';
  else if(mode===null)type='ARP state unknown';
@@ -92,7 +100,54 @@ function arp(t,notes,written){
  else if(poly)type='Written chord input, ARP off';
  else if(varied&&written)type='Written arpeggio, ARP off';
  else type=varied?'Written pitch sequence, ARP off':'One pitch, ARP off';
- return {mode,enabled,active:!!(enabled&&notes.length),type,speed,noteLength,range,held,varied};
+
+ // Only draw the first traversal. Do not infer end-point repetition, resets,
+ // unknown octave/step data, or rates on an unverified track time base.
+ let cycle=null;
+ if(playable&&noteLength&&clock?.speed===1){
+  for(const [j,n] of notes.entries()){
+   if(new Set(n.pitches).size<2)continue;
+   const next=notes[j+1], stop=next?next.step+next.micro:clock.steps;
+   const span=Math.min(n.len,stop-n.step-n.micro);
+   const pitches=[...n.pitches];
+   if(mode!=='TRUE')pitches.sort((a,b)=>mode==='DOWN'?b-a:a-b);
+   const order=pitches.filter((_,k)=>k*spacing<span);
+   if(order.length>1){cycle={step:n.step,input:n.pitches,gate:n.len,spacing,order};break;}
+  }
+ }
+ return {mode,enabled,active:!!(enabled&&notes.length),type,speed,noteLength,range,length,steps,offsets,held,varied,playable,cycle};
+}
+
+function roleFor(a,notes,muted){
+ if(muted)return 'Muted';
+ if(!notes.length)return 'Unused';
+ if(a.playable)return 'Arpeggio';
+ if(a.active&&a.held)return 'ARP input';
+ if(notes.some(n=>n.pitches.length>1))return 'Chord answer';
+ return a.varied?'Melodic reply':'Pulse';
+}
+// The persisted layout name remains stable for migration and preset matching.
+function role(song,i,muted=[]){
+ const t=song.tracks[i];
+ if(i!==12)return t.name;
+ const notes=song.sections.flatMap((s,k)=>N.activeTracks(song,k,muted).has(i)?s.notes?.[i]||t.notes:[]).map(planned);
+ return roleFor(arp(t,notes,false),notes,muted.includes(i));
+}
+// Local notation is authoritative. This separate straight-grid projection
+// lets comparisons and density calculations include shorter track repeats.
+function timeline(notes,clock){
+ if(!clock?.perTrack||!clock.speed)return notes.map(n=>({note:n,position:n.step}));
+ const {speed,steps,master}=clock;
+ check(speed>0&&speed<=2&&steps>=1&&steps<=128&&master>=1&&master<=128,'invalid track clock');
+ check(notes.every(n=>n.step<steps),'trig outside track length');
+ const attacks=[];
+ for(let start=0;start<master*speed;start+=steps){
+  for(const note of notes){
+   const position=(start+note.step)/speed;
+   if(position<master)attacks.push({note,position});
+  }
+ }
+ return attacks;
 }
 
 // Only report settings written by the encoder, carried by the captured kit,
@@ -138,7 +193,8 @@ function setup(b){
   b[329]===1&&b[330]===0&&b[226]===64&&b[227]===0;
  return {filter:['Multimode','Lowpass 4'][b[245]],play:play(b),
   glide:glide?'Constant time · amount 100':null,
-  arp:a.mode,speed:a.speed,gate:a.noteLength,octaves:a.range};
+  arp:a.mode,speed:a.speed,gate:a.noteLength,octaves:a.range,arpLength:a.length,
+  arpSteps:a.steps?'All on':null,arpOffsets:a.offsets?'All zero':null};
 }
 // The most recent operation determines the comparison. For a kept sound the
 // original patch can predate several sequence-only edits.
@@ -164,6 +220,7 @@ function soundOrigin(t){
  return {label,kind:origin.kind,root:source.kind,amount:origin.amount,changed,
   name:source.originalName,slot:source.slot,sourceTrack:source.sourceTrack,
   machine:source.originalMachine,reason:origin.reason,selection:source.reason,initialized:!!source.initialized,
+  automatic:source.kind==='scratch'&&source.automatic===true,witnessTrack:source.witnessTrack,
   materialized:!!bytes,nameChanged:!!named,originalLevel:origin.originalLevel,originalVoice:origin.originalVoice,
   before:setup(original),after:setup(bytes)};
 }
@@ -205,7 +262,7 @@ function describe(t,i,song,context,patterns,record,muted){
  const playMode=play(b),glide=setup(b).glide?true:null;
  const voices=rows.map(x=>x.voice);
  const sameVoice=voices.every(x=>JSON.stringify(x)===JSON.stringify(voices[0]));
- return {i,name:t.name,machine:t.unused?'—':record?.machine??t.machine,presetName:t.unused?null:record?.name??t.presetName??null,
+ return {i,name:i===12?roleFor(arpState,events,muted.includes(i)):t.name,machine:t.unused?'—':record?.machine??t.machine,presetName:t.unused?null:record?.name??t.presetName??null,
   active,muted:muted.includes(i),source,kept,modified,selectedKeep:!!context.keptTracks?.includes(i),
   origin,changed:context.changedTracks?.includes(i)??null,sequence:!active?'Inactive':
    (t.sequenceOrigin?t.sequenceOrigin==='retained':song.soundSourceSwap)?'Retained sequence':'Generated sequence',
@@ -258,18 +315,26 @@ function project(song,context={}){
    const lanes=data.length&&(t.presetBytes||t.recipe)?N.planLocks(t,song,k,i,data):[];
    const locks=lanes.filter(l=>l.values.length).map(({id,name,values})=>({id,name,
     values:values.map(x=>({step:x.step,value:x.value})).sort((a,b)=>a.step-b.step)}));
-   return {i,active:active.has(i),level:levels[i],notes,locks,voice:voice(t,p,i,matched)};
+   const perTrack=!!s.clocks?.some(Boolean);
+   const clock=p?N.clock(p,i):{master:steps,steps,speed:1,perTrack,change:perTrack?1:null,...s.clocks?.[i]};
+   const keyboard=p?N.keyboard(p,i):null;
+   return {i,active:active.has(i),level:levels[i],notes,locks,clock,keyboard,voice:voice(t,p,i,matched)};
   });
   if(p)decodeSequence(p,tracks,steps);
-  for(const t of tracks)t.arp=arp(records?.[t.i]?{presetBytes:records[t.i].bytes}:song.tracks[t.i],t.notes,
-   t.i===12&&(song.arpInputTrack===12||!!song.arpPlan));
+  for(const t of tracks){
+   t.timeline=timeline(t.notes,t.clock);
+   t.arp=arp(records?.[t.i]?{presetBytes:records[t.i].bytes}:song.tracks[t.i],t.notes,
+    t.i===12&&(song.arpInputTrack===12||!!song.arpPlan),t.clock);
+  }
   const fx=fxValues(song,k,muted,p,matched), comp=compressor(song,k,p,levels,matched,muted);
   return {k,slot:name,name:s.name,loops:s.loops,steps,bpm:v?v.getUint32(88804)/120:song.bpm,swing:p?p[88812]:song.swing,
    verified,matched,tracks,fx,compressor:comp};
  });
  const tracks=song.tracks.map((t,i)=>describe(t,i,song,context,patterns,records?.[i],muted));
- return {serialized,bank,muted,warnings,tracks,patterns};
+ const key={root:song.root,name:song.harmonyScale?.name,notes:song.harmonyScale?.notes||[],
+  panel:song.harmonyScale?.panel??null};
+ return {serialized,bank,muted,warnings,tracks,patterns,key};
 }
-root.SongState={project,gate,parameters,arp,soundOrigin};
+root.SongState={project,gate,parameters,arp,role,timeline,soundOrigin};
 if(typeof module!=='undefined')module.exports=root.SongState;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,5 +1,14 @@
 # Techno Trainwreck changelog
 
+## 1.3.0 · 16 December 2026
+
+- All 21 styles now shape attack placement and gate length independently. Phrases take account of tempo, the patch envelope, competing parts and the section. Selected parts can use a half-speed pad, double-speed percussion or a 15-step percussion cycle against the master pattern.
+- Added Root note and Musical scale controls with seeded, genre-weighted choices. Generated pitched parts share the selected scale. A kept sequence anchors the key. The app writes the notes and leaves the device's Keyboard Setup unchanged because the native root, scale and scope fields remain unconfirmed.
+- T13 can feed held chords to the native arpeggiator when the phrase has room. Its label follows the actual input, patch and mute state. The guide distinguishes a melodic reply, held chord or unused part from a playable arpeggio.
+- From Scratch checks the browser cache first and can read compatible patterns automatically. No separate Read action or preset library is required. Discovery skips upload destinations and checks matching machine records on distinct tracks. Matching records cannot prove that a kit was never edited. Missing machine data leaves a draft and blocks upload.
+- The guide now shows local track timing, scale degrees, chord spacing, ARP settings and source notes. It distinguishes proposed values, serialized settings and illustrative playback. Automatic guide saving remains off by default.
+- Added offline regressions for rhythms, keys, track clocks, T13, source discovery and guide consistency. Browser tests use WebKit and simulated MIDI. Physical upload, read-back and listening checks remain pending.
+
 ## 1.2.0 · 16 December 2026
 
 - Added From Scratch, Preset Library, Saved DN2 Pattern and Hybrid modes. The native-seeded designer remains the default library choice.

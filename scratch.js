@@ -1,5 +1,5 @@
 /* Original machine recipes. The plan is playable only after binding it to
- * matching, owner-declared initialized records. Never convert a sound record
+ * matching, checked initialization records. Never convert a sound record
  * between machines or populate unknown words from a generic patch. */
 (function(root){
 'use strict';
@@ -225,7 +225,7 @@ function bind(t,i,initializers,version,origin){
  check(parsed.name===t.presetName&&parsed.machine===t.machine,tag(i)+' failed scratch sound validation.');
  t.presetBytes=parsed.bytes;t.presetVersion=version;
  Object.assign(origin,{initialized:true,originalBytes:init.bytes,originalName:init.name,
-  slot:initializers.sourceSlot,sourceTrack:source.sourceTrack});
+  slot:source.sourceSlot??initializers.sourceSlot,sourceTrack:source.sourceTrack,automatic:!!source.automatic,witnessTrack:source.witnessTrack});
 }
 function validateTrack(t,i){
   // Draft JSON is editable. Recreate its original design decisions and

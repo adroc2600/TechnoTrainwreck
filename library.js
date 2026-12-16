@@ -220,9 +220,8 @@ function useCapturedPhysical(song,kit,version){
  }
  return result;
 }
-// Use only a pattern explicitly identified by the owner as initialized.
-// N.parse verifies the incoming frame before this call. Names and mapped
-// controls can reject obvious edits, but cannot prove hidden defaults.
+// N.parse verifies the incoming frame. An owner-confirmed source and a
+// conservative search of unnamed patterns have different admission rules.
 const slotLabel=slot=>Number.isInteger(slot)&&slot>=0&&slot<128?N.bank(slot):slot;
 const validSlot=s=>typeof s==='string'&&/^[A-H](0[1-9]|1[0-6])$/.test(s);
 function checkedSlot(payload,slot){
@@ -234,11 +233,31 @@ function initialized(p,n){
  return (p.name==='PRESET '+n||p.name==='INIT'||p.name==='INITIALIZED')&&
   p.tags===0&&p.bytes[245]===0&&p.bytes[331]===0;
 }
+// Machine changes affect SYN data (SYXGRID PRESET_SYN_PARAMS). Compare
+// existing synth.js word ranges, without assigning any default values.
+// A machine-ID swap alone is insufficient, as are matching copies of an
+// edited patch with filter, AMP, LFO or send settings unlike the rest.
+function checkAutomaticKit(presets){
+ const words=(b,first,last)=>b.slice(28+first*2,28+(last+1)*2).join(',');
+ const shared=b=>words(b,1,32)+'|'+words(b,73,106);
+ const common=shared(presets[0]),owners=new Map();
+ for(const bytes of presets){
+  check(shared(bytes)===common,'Inconsistent shared sound controls in initialization kit');
+  const syn=words(bytes,33,72),machine=bytes[244];
+  check(!owners.has(syn)||owners.get(syn)===machine,'Machine ID differs without different SYN data');
+  owners.set(syn,machine);
+ }
+}
 // Local corruption check on the selected records and their provenance.
 // This checksum is independent of the incoming Elektron frame checksum.
 function initializerChecksum({version,sourceSlot,records}){
  return crc32([version,...text(sourceSlot),...machines.flatMap((m,i)=>{
-  const r=records[m];return r?[i,r.sourceTrack,...r.bytes]:[];
+  const r=records[m];
+  if(!r)return [];
+  // Keep v1 owner-confirmed caches readable. Include every added provenance
+  // field in the integrity check when several patterns contribute records.
+  const origin=r.sourceSlot?[...text(r.sourceSlot),r.automatic?1:0,r.witnessTrack??0]:[];
+  return [i,r.sourceTrack,...origin,...r.bytes];
  })]);
 }
 // An import can contain a subset for a hybrid song. Validate every stored
@@ -256,30 +275,76 @@ function validateInitializers(set,version,requiredMachines=machines){
  check(validSlot(set.sourceSlot)&&set.records,'Invalid initialized source');
  const tracks=new Set();
  for(const machine of requireMachines(set.records,requiredMachines)){
-  const r=set.records[machine];
-  check(r&&validTrack(r.sourceTrack)&&!tracks.has(r.sourceTrack),'Missing or invalid initialized '+machine+' source track');
-  tracks.add(r.sourceTrack);
+  const r=set.records[machine],slot=r?.sourceSlot??set.sourceSlot;
+  const id=slot+'|'+r?.sourceTrack;
+  check(r&&validSlot(slot)&&validTrack(r.sourceTrack)&&!tracks.has(id),'Missing or invalid initialized '+machine+' source track');
+  tracks.add(id);
   const p=preset(r.bytes,version);
   check(p.machine===machine&&initialized(p,r.sourceTrack),trackLabel(r.sourceTrack)+' is not an initialized '+machine+' record');
+  if(r.automatic||r.witnessTrack!==undefined){
+   check(r.automatic===true&&validSlot(r.sourceSlot)&&validTrack(r.witnessTrack)&&r.witnessTrack!==r.sourceTrack&&
+    p.name==='PRESET '+r.sourceTrack,'Missing automatic initialization evidence for '+machine);
+  }
  }
  check(set.checksum===initializerChecksum(set),'Initialized sound checksum mismatch. Import the pattern again.');
  return set;
 }
-function captureInitializers(payload,version,slot,requiredMachines=machines){
+function captureInitializers(payload,version,slot,requiredMachines=machines,automatic=false){
  N.validate(payload);
  const sourceSlot=checkedSlot(payload,slot);
  check(!N.hasNotes(payload),'Initialized source must be an empty pattern without notes, trigs or locks');
  check(!N.appGeneratedName(N.nameOf(payload)),'A generated song cannot supply initialized machines');
- const {presets}=captureKit(payload,version),records={};
+ if(automatic){
+  check(!N.nameOf(payload),'Automatic initialization requires an unnamed pattern');
+  const kitName=new TextDecoder().decode(payload.slice(89096,89112)).split('\0')[0];
+  check(!N.appGeneratedName(kitName),'A generated kit cannot supply initialized machines');
+ }
+ const {presets}=captureKit(payload,version),records={},conflicts=new Set();
+ if(automatic)checkAutomaticKit(presets);
  for(const [i,bytes] of presets.entries()){
   const p=preset(bytes,version),sourceTrack=i+1;
-  if(!records[p.machine]&&initialized(p,sourceTrack))records[p.machine]={bytes,sourceTrack};
+  if(automatic){
+   // An empty pattern can hold a saved kit. A default-looking name alone
+   // is insufficient. Inspect the whole kit and require a second, distinct
+   // track of the same machine, byte-identical outside its preset name.
+   check(p.name==='PRESET '+sourceTrack&&initialized(p,sourceTrack),'Non-default sound in '+sourceSlot);
+   const prior=records[p.machine];
+   if(!prior)records[p.machine]={bytes,sourceTrack,sourceSlot,automatic:true};
+   else if(prior.bytes.every((value,j)=>j>=12&&j<28||value===bytes[j]))prior.witnessTrack??=sourceTrack;
+   else conflicts.add(p.machine);
+  }else if(!records[p.machine]&&initialized(p,sourceTrack))records[p.machine]={bytes,sourceTrack};
+ }
+ if(automatic)for(const [machine,r] of Object.entries(records)){
+  if(!r.witnessTrack||conflicts.has(machine))delete records[machine];
  }
  const set={version,sourceSlot,records};
  set.checksum=initializerChecksum(set);
  return validateInitializers(set,version,requiredMachines);
 }
+function mergeInitializers(old,incoming){
+ const {version}=validateInitializers(incoming,incoming?.version,[]);
+ if(!old)return structuredClone(incoming);
+ validateInitializers(old,version,[]);
+ const records={},taken=new Set();
+ // The same slot can be read again in a different project. Do not attribute
+ // conflicting machines to one source track. Prefer confirmed records,
+ // newest confirmation first, and let automatic scans fill gaps only.
+ for(const automatic of [false,true]){
+  for(const from of automatic?[old,incoming]:[incoming,old]){
+   for(const [m,r] of Object.entries(from.records)){
+    if(!!r.automatic!==automatic||records[m])continue;
+    const sourceSlot=r.sourceSlot??from.sourceSlot,id=sourceSlot+'|'+r.sourceTrack;
+    if(taken.has(id))continue;
+    records[m]={...structuredClone(r),sourceSlot};
+    taken.add(id);
+   }
+  }
+ }
+ const set={version,sourceSlot:incoming.sourceSlot,records};
+ set.checksum=initializerChecksum(set);
+ return validateInitializers(set,version,[]);
+}
 // Legacy local bundle import: parse only a literal JSON array, never execute JavaScript.
 function parseLegacyBundle(text){check(typeof text==='string'&&text.length<=30e6,'Invalid legacy library size');const match=text.match(/^\s*(?:\/\*[^]*?\*\/\s*)?window\.ForgePersonalLibrary\s*=\s*(\[[^]*\])\s*;?\s*$/);check(match,'Expected a legacy window.ForgePersonalLibrary array (no executable code)');const presets=JSON.parse(match[1]);check(Array.isArray(presets)&&presets.length<=2048,'Invalid legacy library array');return {format:'ForgeSoundLibrary1',presets};}
-root.ForgeLibrary={parseLegacyBundle,machines,preset,selectSound,unwrap,describeRaw,fromPattern,inspectPattern,fromSysex,fromFile,parseSoundFrame,coverage:coveragePhysical,recordKey,usable,compatibility,resolveOverrides,assign:(song,library,version,overrides={},experimental=false,design=null)=>{const result=Layout.canonical(song,()=>assign(song,library,version,canonicalOverrides(overrides),experimental,design));if(design!==null&&!song.soundSourceSwapDraft){const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);H.compose(song,{designed:design,overrides});H.performance(song,{designed:design,overrides});(root.StyleRules||(typeof require==='function'?require('./style-rules'):null))?.shape(song);}return result;},captureKit:capturePhysical,captureSound,captureInitializers,validateInitializers,useCaptured:useCapturedPhysical,makeKit,parseList,list,read,crc32};if(typeof module!=='undefined')module.exports=root.ForgeLibrary;
+root.ForgeLibrary={parseLegacyBundle,machines,preset,selectSound,unwrap,describeRaw,fromPattern,inspectPattern,fromSysex,fromFile,parseSoundFrame,coverage:coveragePhysical,recordKey,usable,compatibility,resolveOverrides,assign:(song,library,version,overrides={},experimental=false,design=null)=>{const result=Layout.canonical(song,()=>assign(song,library,version,canonicalOverrides(overrides),experimental,design));if(design!==null&&!song.soundSourceSwapDraft){const H=root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null);H.compose(song,{designed:design,overrides});H.performance(song,{designed:design,overrides});(root.StyleRules||(typeof require==='function'?require('./style-rules'):null))?.shape(song);}return result;},captureKit:capturePhysical,captureSound,captureInitializers,validateInitializers,mergeInitializers,useCaptured:useCapturedPhysical,makeKit,parseList,list,read,crc32};if(typeof module!=='undefined')module.exports=root.ForgeLibrary;
 })(typeof window!=='undefined'?window:globalThis);

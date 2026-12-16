@@ -12,9 +12,9 @@ ARCHIVE = "TechnoTrainWreck.zip"
 FILES = ("index.html", "Launch.command", "server.py", ".nojekyll", "README.md", "CHANGELOG.md")
 # Every addition requires explicit review. Script order matters for browser globals.
 SCRIPTS = (
-    "engine.js", "native.js", "library.js", "techno-design.js", "genre-study.js",
+    "engine.js", "native.js", "library.js", "initializer.js", "techno-design.js", "genre-study.js",
     "Resources/sources.js", "Resources/techniques.js", "Resources/styles.js",
-    "style-rules.js", "voicing.js", "mix-design.js", "patch-lab.js", "composition.js",
+    "Resources/rhythms.js", "style-rules.js", "voicing.js", "mix-design.js", "patch-lab.js", "composition.js",
     "synth.js", "Resources/synthesis.js", "scratch.js", "source-engine.js",
     "song-state.js", "Resources/controls.js", "recipe-ui.js", "app.js", "diagnostics.js",
     "score-figures.js", "course.js", "song-report.js",

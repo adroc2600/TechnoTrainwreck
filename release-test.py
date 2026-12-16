@@ -22,7 +22,7 @@ class ReleaseTest(unittest.TestCase):
             path = self.root / name
             path.parent.mkdir(exist_ok=True, parents=True)
             path.write_text(name)
-        self.page = "".join(f'<script src="{name}?v=1.2.0"></script>' for name in self.assets)
+        self.page = "".join(f'<script src="{name}?v=1.3.0"></script>' for name in self.assets)
         self.index.write_text(self.page)
 
     def test_public_manifest(self):
@@ -60,7 +60,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertFalse(self.archive.exists())
 
     def test_version_mismatch_and_remote_dependencies(self):
-        for html in (self.page.replace("1.2.0", "1.0.8", 1),
+        for html in (self.page.replace("1.3.0", "1.0.8", 1),
                      self.page + '<link rel="stylesheet" href="//example.org">',
                      self.page + "<style>body{background:url(private.png)}</style>"):
             self.index.write_text(html)

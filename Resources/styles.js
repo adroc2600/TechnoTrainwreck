@@ -25,7 +25,7 @@ function style(genre,rule,hook,labels,sources,techniques,phrasing,rhythm,sound,h
    bars:[1,2,4,8],stepsPerBar:16,
    timing:'Keep the main pulse stable. Compare the subdivisions with swing at its minimum before changing an individual attack.',
    motion:'The main attack carries the velocity contour. Use on-note cutoff locks only on a compatible sound. Check the final lane when changing sources.',
-   limits:'One common grid. Alternate endings, displaced accents and omissions are written into patterns. No conditional trigs, retrigs, trigless locks or independent track clocks are requested.'
+   limits:'Compare the track clocks with the master. Alternate endings, displaced accents and omissions use written trigs. The generator does not program conditional trigs, retrigs or trigless locks.'
   },
   sources:[...sources.split(' '),'R27','WIT'],techniques:techniques.split(' '),
   evidence:'The readings support production principles. The rhythm, tempo range, roles, balance and failure tests describe this interpretation. Check the final patch and listen on the intended instrument.'

@@ -137,6 +137,11 @@ function sequence(result,i,from){
   const donor=from?.sections[k],active=donor?.tracks.includes(i);
   s.notes??=result.tracks.map(x=>copy(x.notes));
   s.notes[i]=copy(donor?.notes?.[i]??original?.notes??[]);
+  if(s.clocks||donor?.clocks?.[i]){
+   s.clocks??=Array(16).fill(null);
+   s.clocks[i]=copy(donor?.clocks?.[i]??null);
+   if(!s.clocks.some(Boolean))delete s.clocks;
+  }
   if(active&&!s.tracks.includes(i))s.tracks.push(i);
   if(!active)s.tracks=s.tracks.filter(j=>j!==i);
   s.tracks.sort((a,b)=>a-b);
@@ -162,9 +167,9 @@ function balance(song,editable){
   }
  }
  let peak=0;
- for(const s of song.sections){
+ for(const [k,s] of song.sections.entries()){
   const counts=new Map();
-  for(const i of s.tracks)for(const n of s.notes?.[i]??song.tracks[i].notes){
+  for(const i of s.tracks)for(const n of F.timedNotes(song,i,k)){
    const u=song.tracks[i].voiceUnison;
    const cost=(u?.enabled?Math.max(2,u.amount):1)*n.pitches.length;
    counts.set(n.step,(counts.get(n.step)||0)+cost);
@@ -201,15 +206,14 @@ function resolve(current,opts){
  const baseline=newSong||current, soundSeed=opts.soundSeed??baseline.soundSeed??baseline.seed;
  const key=!newSong||replacing.length<16?current:null;
  const fresh=F.generate({genre:baseline.genre,seed:opts.sequenceSeed??baseline.seed,bars:baseline.bars,
-  bpm:baseline.bpm,swing:baseline.swing,complexity:baseline.complexity,retainKey:key});
+  bpm:baseline.bpm,swing:baseline.swing,complexity:baseline.complexity,root:baseline.root,scale:baseline.scale??baseline.harmonyScale?.name,retainKey:key});
  if(baseline.sidechain)fresh.sidechain=copy(baseline.sidechain);
  const required=changing.filter(i=>requests[i].kind==='scratch');
  // A sound-only reroll cannot create the input required by the native arp.
  const allowArp=regenerate.has(12)||current?.sections.some(s=>s.tracks.includes(12)&&
   s.notes?.[12]?.some(n=>n.pitches.length>1&&n.len>=2));
  const candidate=Scratch.create(S.plan(fresh),{version,soundSeed,required,allowArp,
-  previous:!newSong&&!replacing.length?current.tracks:undefined,
-  initializers:required.length?initializers:undefined});
+  previous:!newSong&&!replacing.length?current.tracks:undefined});
  const result=copy(newSong?candidate:current);
  if(!newSong&&result.soundSource==='captured')result.retainCapturedMix=true;
  result.mixLevels??=copy(candidate.mixLevels);
@@ -276,6 +280,7 @@ function resolve(current,opts){
     if(reference.harmonyChords?.[i])result.harmonyChords[i]=copy(reference.harmonyChords[i]);
     else delete result.harmonyChords[i];
     if(i===12){
+     if(reference.arpDecision)result.arpDecision=copy(reference.arpDecision);else delete result.arpDecision;
      if(reference.arpPlan)result.arpPlan=copy(reference.arpPlan);
      else delete result.arpPlan;
      if(reference.arpInputTrack===12&&t.presetBytes?.[331]!==0)result.arpInputTrack=12;
@@ -291,13 +296,29 @@ function resolve(current,opts){
    }
   }catch(e){throw Error(label(i)+' · '+e.message);}
  }
+ // Bind scratch voices after resolving the actual sources, locks and note
+ // rows. In particular, T13 must use the available voices and held inputs of
+ // this arrangement, even on a sound-only reroll.
+ if(initializers&&required.length){
+  const built=Scratch.materialize(result,initializers,version,required);
+  for(const i of required)result.tracks[i]=built.tracks[i];
+  const t=result.tracks[12];
+  if(required.includes(12)&&result.arpInputTrack===12&&!t.presetBytes[331]){
+   if(regenerate.has(12)){
+    t.notes=writeCycle(t.notes,result.steps);
+    for(const s of result.sections)s.notes[12]=writeCycle(s.notes[12],result.steps);
+    if(result.harmonyChords)delete result.harmonyChords[12];
+   }
+   result.arpDecision={why:regenerate.has(12)?'The final voice budget favors a written answer.':'The retained sequence stays intact with ARP off.'};
+  }
+ }
  let carrier;
  if(result.tracks.some(t=>t.unused&&!t.presetBytes)){
   if(initializers){B.validateInitializers(initializers,version,[]);carrier=initializers.records['FM Tone']?.bytes??Object.values(initializers.records)[0].bytes;}
   carrier??=result.tracks.find(t=>t.presetBytes)?.presetBytes;
   for(const [i,t] of result.tracks.entries())if(t.unused&&!t.presetBytes){
    result.tracks[i]=silence(t,carrier,version);
-   if(initializers)result.tracks[i].soundOrigin.slot=initializers.sourceSlot;
+   if(initializers)result.tracks[i].soundOrigin.slot=(initializers.records['FM Tone']??Object.values(initializers.records)[0]).sourceSlot??initializers.sourceSlot;
   }
  }
  if(newSong||changing.length){
@@ -323,6 +344,7 @@ function resolve(current,opts){
  }
  result.keptSoundTracks=all.filter(i=>result.tracks[i].keptSound);
  if(newSong||sound.size)result.sourceConfig=copy(config);
+ (root.Rhythms||require('./Resources/rhythms')).fitGates(result,replacing);
  balance(result,editables);
  if(result.rumbleDesign)result.rumbleDesign.trackLevel=mix[8];
  return result;
@@ -333,7 +355,7 @@ function bindDraft(song,initializers,version){
   if(t.unused&&!t.presetBytes){
    const record=initializers.records['FM Tone']??Object.values(initializers.records)[0];
    result.tracks[i]=silence(t,record.bytes,version);
-   result.tracks[i].soundOrigin.slot=initializers.sourceSlot;
+   result.tracks[i].soundOrigin.slot=record.sourceSlot??initializers.sourceSlot;
   }else{
    check(t.presetBytes&&t.presetVersion===version,label(i)+' is missing a compatible native record.');
   }

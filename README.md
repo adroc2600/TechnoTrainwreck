@@ -1,18 +1,41 @@
-# Techno Trainwreck 1.2.0
+# Techno Trainwreck 1.3.0
 
 **Every disaster is a learning opportunity.**
 
 Extract **TechnoTrainWreck.zip** with its complete folder structure. Keep the **Resources** folder beside the scripts. Open **index.html** in desktop Chrome or Edge. You can generate and study a draft offline. Leave automatic upload off while exploring. Native sounds need a compatible source and device operations require your consent. See [the hardware warning](#important-hardware-warning) before connecting.
 
-## Sound generation in 1.2.0
+## New in 1.3.0
+
+Choose **Root note** and **Musical scale**, then click **Generate new song**. Auto picks a seeded root and weights scales by genre. The 15 choices include Chromatic, Phrygian dominant, whole-half Diminished and Minor sixth pentatonic. Generated bass, chords, lead, atmosphere, T13 and drone share the pitch collection. Drums keep their own tuning. Keeping a sequence also keeps the existing key so new parts fit around it.
+
+**Playing along on the Digitone II.** The pitches are written into the notes. Keyboard ROOT, SCALE and their per-pattern or per-track scope have no confirmed native field mapping here, so the app leaves those controls alone. To match them by hand, press **FUNC + KEYBOARD**, hold **FUNC** to check the scope, then set ROOT and SCALE for the relevant pattern or tracks. The guide gives the corresponding panel name where available. Minor sixth pentatonic is an app choice without a direct keyboard match. See the [Digitone II manual](https://www.elektron.se/support-downloads/digitone-ii), §8.5.2 and Appendix E.
+
+### Listen for the rhythm
+
+The 21 styles now shape when a trig lands and how long its gate stays open separately. Listen for short hat runs, delayed pickups, rests before a return and sustained notes across the beat. A fixed drum envelope can still ring after a short gate. Triplet and fast hat turns use timed trigs. No new retrig or conditional-trig fields are programmed.
+
+| Try this in a fresh song | Compare in the guide |
+|---|---|
+| Dub Techno, Groove | The longer T08 note after a kick and the space left around T10 delay repeats |
+| Hypnotic Techno, Peak | When the phrase fits, T05 repeats a 15-step cell against the kick before the master reset |
+| Hard Techno, Schranz or Industrial, Peak at 75% or higher | A sparse T07 part can run at 2× speed while the main groove stays at 1× |
+| Ambient or Ethereal | A suitable T12 or T14 phrase uses half as many steps at ½× speed, keeping its entrances aligned |
+
+Track speed changes the duration of each local step. The musical scale determines which pitches to use. The guide shows local track lengths, speeds and repeats against the master. A full-length 1× track remains appropriate for many parts. Per-track patterns use CHANGE off and reset at the section boundary. The [public timing captures](https://github.com/emnyeca/digitone-syx-toolkit/blob/main/docs/hardware-validation/per-track-scale-mode-native-sysex-validation-2026-05.md) cover pattern layout 3. Check non-default speeds and resets on the instrument, especially on layout 4 (OS 1.12).
+
+**T13** can play a native arpeggio from held chords when the phrase, available gate time, surrounding attacks and estimated voice demand leave room. Generated settings use UP, DOWN or CYCL, an eighth- or sixteenth-note rate, one octave and 16 active steps with zero offsets. The source pitches provide the movement. T13 can also give a written melodic reply, play chords or sit out. Check the guide for the effective role and programmed settings. Where the order can be derived, the guide illustrates a cycle. MIDI preview plays the input notes. Neither preview nor the diagram confirms the audible result.
+
+## Sound generation
 
 **Preset Library** remains the default. Choose Preserve original sound, Subtle genre edits or Genre redesign under **Imported sounds**. Redesign in the standard library workflow uses the existing native-seeded designer. Specific saved sounds always keep their synthesis machine. The sound-only buttons leave the current notes in place, except when explicitly clearing an unused track.
 
-**From Scratch** works without a preset library. Choose the mode and generate to study an offline draft. To turn it into native records, use **Initialized machines for From Scratch**.
+**From Scratch** works without an installed preset library. Select it globally or on a Hybrid row, then click **Generate new song**. Leave automatic upload off to keep this session read-only. You can also request a new sound on one unlocked row with **Sound** or **Both**.
 
-1. Use a separate, saved empty pattern with 16 audio tracks and an independent kit. Keep it outside the six output slots. Initialize a track each for FM Tone, FM Drum, Wavetone and Swarmer, retaining the original names, empty tags, default multimode filter and ARP off. Leave all trigs and locks empty.
-2. Import the single native pattern dump or choose **Read initialized machines** with the instrument connected. Confirm only if the machine settings are untouched. The app checks structure, slot, names, tags and machine compatibility. It cannot establish whether someone edited a default without changing its name.
-3. Use **Bind current draft** to preserve the design, notes and mix. Generate creates a new piece. A partial set works only if every requested scratch machine is available. Missing required records block upload. **Forget defaults** removes the browser cache. Bound songs contain their own private data.
+1. The app checks its local cache for the required FM Tone, FM Drum, Wavetone or Swarmer records. Each new patch starts from an independent copy for its machine and firmware layout. Locked sounds retain their own records.
+2. When connected to a supported Digitone II, it can search automatically for missing records by reading patterns outside the six destination slots. Discovery never writes a pattern, selects a machine or resets the device. No separate Read action is required.
+3. Check **Automatic machine initialization** for availability. If a new song lacks required records, it stays a draft and upload is blocked. A single-row change keeps the existing ready sound if its replacement is unavailable. For example, a project containing only blank FM Tone patterns cannot supply a Wavetone record. No factory template set is bundled. An existing known initialization dump can be imported here. **Bind current draft** uses available records without composing again. **Forget defaults** removes the cache. Bound songs retain their own private sound data.
+
+Automatic discovery checks for unnamed, empty patterns with independent kits, 16 audio tracks, numbered default names and matching shared controls. Each accepted machine needs at least two tracks with identical records apart from the name. These checks can reject inconsistent edits, but an edited kit copied with matching names and settings can still look initialized. They cannot certify factory provenance. Use **Forget defaults** if the source is in doubt. Read-back and listening on physical hardware remain unverified for 1.3.0.
 
 **Saved DN2 Pattern** can recall the existing ordered genre kit with its levels and mapped returns. This option starts checked for whole-kit recall. Turn it off for sound-only imports. Use **Read source only** or **Import pattern .syx** for individual transfers. Recapture after changing device projects, even if the slot name is the same. Presets, song JSON, dumps, backups and reports may contain private material.
 
@@ -120,7 +143,7 @@ Library selection now searches a wider set of role-appropriate candidates, prefe
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.2.0 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.3.0 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -243,8 +266,8 @@ The project is most useful when you treat the Digitone II as the actual instrume
 - **16-track arrangements:** seven drum/percussion roles, bass, rumble and seven melodic, atmospheric or transition roles.
 - **Six linked patterns:** Intro, Groove, Breakdown, Build, Peak and Outro. Choose 1, 2, 4 or 8 bars per pattern.
 - **Machine-specific sound design:** native-seeded edits to compatible Digitone II presets, including role-specific oscillator, envelope, filter and effects shaping.
-- **Three sound-source modes:** generated native-seeded patches, compatible unchanged library presets and captured hardware kits.
-- **Sequencer controls:** tempo, complexity, seed, timing, editable trigs, track mutes and pattern previews.
+- **Four sound-source modes** include From Scratch, Preset Library, Saved DN2 Pattern and Hybrid. Hybrid lets you combine sources track by track.
+- **Sequencer controls** include root, musical scale, tempo, complexity, seed, timing, editable trigs, track mutes and pattern previews.
 - **Low-end design:** dedicated kick, pitched bass and FM Drum-based rumble, with filtered delay, reverb and configurable compressor routing.
 - **Hardware integration:** experimental native pattern/kit upload over USB MIDI/SysEx, destination checks, byte-level read-back verification, optional backups and read-only recovery tools.
 - **Exports:** standalone illustrated HTML guides, song JSON, MIDI and native pattern files (where compatible source data is available).
@@ -262,7 +285,8 @@ The full report covers the following topics.
 - Sound-design intent and listening targets for all 16 tracks.
 - Individual patch labs covering the selected synthesis machines and the actual generated or inherited settings.
 - Illustrations of waveforms, envelopes, modulation and signal flow.
-- Sequencer grids, notes, chords, parameter locks and arrangement timelines.
+- Sequencer grids, attack spacing, gate lengths, local track clocks, parameter locks and arrangement timelines.
+- The selected pitch collection, chord voicings, pitches outside the scale and the actual role of T13.
 - Track levels, AMP volumes, pan, drive, chorus/delay/reverb sends and compressor routing.
 - Shared effects and compressor settings, including pattern-specific values.
 - Kick, bass and rumble mixing exercises.
@@ -277,7 +301,7 @@ The graphics are teaching illustrations, not measurements of the hardware's audi
 - Python 3 only if using the optional local server/launcher.
 - Google Chrome or Microsoft Edge with Web MIDI and SysEx access. Safari is not supported for this MIDI workflow.
 - Elektron Digitone II and a USB data connection for hardware audition, preset scanning and native uploads.
-- Compatible preset records or an auditioned hardware kit for native sound assignment. The public release ships without private presets.
+- Native upload needs compatible sound records for the chosen source. From Scratch uses machine-specific initialization records. The public release ships without private presets.
 
 The application recognizes two firmware builds for native writes.
 
@@ -308,7 +332,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.2.0>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.3.0>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
@@ -353,11 +377,11 @@ If a transfer fails, stop and inspect the read-only recovery report and original
 ## Quick start: your first learning session
 
 1. Choose **Dub Techno** or another genre and start with four-bar patterns at moderate complexity.
-2. Select **Generate new patches from native sound templates**. Import or scan compatible sounds if the application lacks suitable native seeds; alternatively, capture a kit you have already auditioned on the hardware.
+2. Leave **Root note** and **Musical scale** on Auto. Choose **Preset Library** if you have compatible sounds, or **From Scratch** to start without a library.
 3. Click **Generate new song**, inspect the patterns and export the HTML guide.
-4. If using the instrument, complete the hardware precautions above and click **Upload current song to Digitone II**. Wait for the slot-by-slot verification result before playing the patterns.
+4. If all native records are ready and you intend to write the song, complete the hardware precautions above and click **Upload current song to Digitone II**. Wait for the slot-by-slot verification result before playing the patterns.
 5. Audition the Groove pattern (slot 02 of the selected bank). Solo T01 and T09 to study the kick and rumble relationship.
-6. Solo the chord stab, lead and arpeggio in their active patterns. Compare the guide's SYN, FLTR and AMP settings with the hardware.
+6. Solo the chord stab and lead in their active patterns. Check T13's role before listening. Compare the guide's SYN, FLTR, AMP and any ARP settings with the hardware.
 7. Play the six patterns in order, switching at pattern boundaries. Notice what stays the same and which layers enter or leave.
 8. Change one parameter at a time. Compare before and after, save the settings you like, and replace the sounds you don't.
 
@@ -396,7 +420,8 @@ The following resources informed parts of the design; this is not a claim that e
 - [Andrew M. Olney — Computational Thinking through Modular Sound Synthesis](https://olney.ai/ct-modular-book/)
 - [Attack Magazine — Dark Techno Rumble](https://www.attackmagazine.com/technique/beat-dissected/dark-techno-rumble/)
 - [Attack Magazine — The Theory of Techno Parallel Chord Stabs](https://www.attackmagazine.com/technique/tutorials/the-theory-of-techno-parallel-chord-stabs/)
-- [SYXGRID Digitone II community mapping](https://github.com/xrcstrecords/syxgrid-digitone-ii)
+- [SYXGRID Digitone II community mapping](https://github.com/xrcstrecords/syxgrid-digitone-ii/blob/main/sysexmap/SYSEXMAP.md)
+- [Digitone SysEx Toolkit per-track timing validation](https://github.com/emnyeca/digitone-syx-toolkit/blob/main/docs/hardware-validation/per-track-scale-mode-native-sysex-validation-2026-05.md)
 
 See `RESEARCH.md` for implementation context and research limitations, and `Sources-expanded.csv` for the broader reading catalog. References are not endorsements or evidence of official Elektron affiliation.
 
@@ -409,6 +434,7 @@ The app is built with HTML, CSS and JavaScript and runs directly from files or a
 | `index.html`, `app.js` | Main interface and application behavior |
 | `engine.js`, `composition.js`, `voicing.js` | Pattern generation, musical arrangement and voicing |
 | `techno-design.js`, `synth.js`, `library.js` | Sound design and compatible preset assignment |
+| `initializer.js`, `scratch.js`, `source-engine.js` | Read-only discovery, machine-specific recipes and independent track sources |
 | `mix-design.js`, `sidechain-ui.js` | Mixer and compression controls |
 | `native.js`, `native-ui.js` | Experimental native encoding, scanning and transfers |
 | `Resources/`, `style-rules.js` | Offline study records, production profiles, generation and validation |
@@ -419,6 +445,11 @@ The app is built with HTML, CSS and JavaScript and runs directly from files or a
 Developers can use Node.js to run the regression tests in a source checkout. These commands exercise generation and documentation without a device.
 
 ```bash
+node rhythm-test.js
+node key-clock-test.js
+node initializer-test.js
+node sequencing-guide-test.js
+node arp-track-test.js
 node report-test.js
 node course-test.js
 node song-state-test.js
@@ -438,9 +469,9 @@ node melodic-transition-test.js
 node source-patch-report-test.js
 ```
 
-The browser workflow test also accepts this environment variable (requires Python Playwright and Chromium); hardware-report and mismatch tests require their specific capture JSON as a command-line argument. Do not commit any of those fixtures.
+The browser workflow tests use Python Playwright with WebKit and simulated MIDI. The tests that need a library accept the same environment variable. Hardware-report and mismatch tests require their specific capture JSON as a command-line argument. Keep these fixtures private.
 
-The full private test environment is not necessarily reproducible from a public distribution. The 0.93 release changes launch and library import behavior, not the musical generation or native encoder. Run `python3 launch-test.py` with Playwright/Chromium installed for the direct-file and simulated static HTTPS smoke tests. If navigation is blocked in your test environment, `python3 launch-test.py --inline` exercises script order, offline generation and library import/export without testing URL-origin behavior. Software regression checks do not substitute for safe hardware audition.
+Run `python3 launch-test.py` from the source checkout for the direct-file and simulated static HTTPS smoke tests. Run `python3 source-engine-browser-test.py` for the sound-source controls. If navigation is blocked in your test environment, `python3 launch-test.py --inline` exercises script order, offline generation and library import/export without testing URL-origin behavior. Simulated MIDI cannot verify physical playback or device read-back.
 
 ## Feedback
 

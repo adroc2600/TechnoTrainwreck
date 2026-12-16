@@ -3,7 +3,9 @@
  * production rationale. Numeric tolerances below are listening prompts. */
 (function(root){
 'use strict';
+const F=root.Forge||require('./engine');
 const styles=root.StyleProfiles||(typeof require==='function'?require('./Resources/styles'):null);
+const rhythm=root.Rhythms||(typeof require==='function'?require('./Resources/rhythms'):null);
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const tag=i=>'T'+String(i+1).padStart(2,'0');
 const distinct=items=>new Set(items).size;
@@ -27,6 +29,9 @@ function shape(song){
    !song.sections.every(s=>s.notes?.length===16))return song;
  const {pulse,cadence,contrast,gateTrim,topTrim}=p.phrasing;
  const {steps,tracks}=song;
+ const initial=song.sections.map(s=>({
+  hats:new Map(s.notes[2].map(n=>[n.step,n.vel])),low:s.notes[7].map(n=>n.len)
+ }));
  const changes=[];
  for(const [k,section] of song.sections.entries()){
   const rows=section.notes,hats=rows[2],foreground=new Set(rows[p.hook].map(n=>n.step));
@@ -44,7 +49,6 @@ function shape(song){
    const slope=last&&ends?(cadence==='rise'&&k===3?1:-1)*(8+n.step-limit)/7:0;
    const delta=foreground.has(n.step)?-contrast:Math.round(contrast*((accent ? .6 : -.3)+slope));
    const vel=clamp(n.vel+delta,25,109);
-   if(n.vel!==vel)changesHere.accents++;
    n.vel=vel;
   }
   // Do not move a kick, foreground note, bass, lock or any T13 input.
@@ -52,7 +56,7 @@ function shape(song){
   if(k===3&&hats.length){
    if(cadence==='cut'){
     const last=hats.at(-1);
-    if(hats.length>1&&last.step>=limit-4&&last.cutoffLock==null){hats.pop();changesHere.omitted++;}
+    if(hats.length>1&&last.step>=limit-4&&last.cutoffLock==null)hats.pop();
    }else if(['late','rush','rotate'].includes(cadence)){
     const busy=new Set(rows.flat().map(n=>n.step));
     const offsets=cadence==='rush'?[2,1,3]:cadence==='rotate'?[3,1,2,5]:[1,3,2,4];
@@ -68,8 +72,7 @@ function shape(song){
   if(gateTrim)for(const [j,n] of low.entries()){
    const turn=foreground.has(n.step+1)||(!low[j+1]||Math.floor(n.step/16)!==Math.floor(low[j+1].step/16));
    if(!turn)continue;
-   const shorter=Math.max(.3125,n.len-gateTrim/16);
-   if(n.len>shorter){n.len=shorter;changesHere.shortened++;}
+   if(!rhythm)n.len=Math.min(n.len,Math.max(.3125,n.len-gateTrim/16));
    n.vel=clamp(n.vel-(k===4?2:Math.ceil(contrast/2)),1,127);
   }
  }
@@ -81,9 +84,17 @@ function shape(song){
    trims.push(i);
   }
  }
+ rhythm?.shape(song,p);
  for(const i of [2,7]){
   const section=song.sections[1].notes[i].length?song.sections[1]:song.sections.find(s=>s.notes[i].length);
   tracks[i].notes=structuredClone(section?.notes[i]||[]);
+ }
+ for(const [k,{notes}] of song.sections.entries()){
+  const {hats,low}=initial[k],change=changes[k];
+  change.shortened=notes[7].filter((n,j)=>n.len<low[j]).length;
+  change.accents=notes[2].filter(n=>hats.has(n.step)&&hats.get(n.step)!==n.vel).length;
+  change.omitted=[...hats.keys()].filter(step=>!notes[2].some(n=>n.step===step)).length;
+  if(!notes[2].some(n=>n.step+1===change.pickup))change.pickup=0;
  }
  song.stylePhrasing={rule:p.rule,changes,trims};
  return song;
@@ -196,10 +207,13 @@ function validate(song,{muted=[]}={}){
   if(rows[8].length&&song.rumbleDesign&&rows[8].some(n=>!rows[0].some(q=>q.step+1===n.step)))
    warn('tail','Check the low reply against the active kick positions.',8,k);
   for(const [i,row] of rows.entries())for(const n of row){
-   if(Math.abs(n.micro)>.125||song.genreCore?.phrase?.rigid&&n.micro)warn('timing',tag(i)+' has unusual displacement. Check the grid and swing together.',i,k);
+   if(Math.abs(n.micro)>.125&&!(i===2&&rhythm?.writtenOffset(song,row,n))||song.genreCore?.phrase?.rigid&&n.micro)
+    warn('timing',tag(i)+' has unusual displacement. Check the grid and swing together.',i,k);
    if(scale&&[7,9,10,11,12,13].includes(i)&&n.pitches.some(x=>!scale.includes((x-rootNote+120)%12)))
     warn('pitch',tag(i)+' has a pitch outside the selected scale. Listen for an intentional passing tone.',i,k);
    if(n.cutoffLock!=null&&(n.cutoffLock<0||n.cutoffLock>127))warn('lock',tag(i)+' has a cutoff outside the mapped range.',i,k);
+   }
+  for(const [i,row] of rows.entries())if(row.length)for(const n of F.timedNotes(song,i,k)){
    const v=voices(i,n);
    events.push([n.step,v],[n.step+n.len,-v]);
   }

@@ -65,10 +65,36 @@ function writeVoices(p,song){
  check(reserved<=16,'Voice reservations exceed the Digitone II limit of 16. Check the selected sounds and destination allocations.');
  (root.ForgeHarmony||(typeof require==='function'?require('./harmony'):null)).writeKit(p,{tracks});
 }
-function build(target,template,song,section,slot,muted=[]){validate(target);templateCheck(template,song);check(dv(target).getUint32(0)===dv(template).getUint32(0),'Template and destination versions differ');check(target[88816]===slot,'Target kit index differs from its slot; refusing shared kit');const p=Uint8Array.from(target),v=dv(p);p.set(template.slice(K),K);const s=song.sections[section],active=activeTracks(song,section,muted);putName(p,88788,patternName(song,section));putName(p,K+8,patternName(song,section));v.setUint32(88804,song.bpm*120);v.setUint16(88808,song.steps);p[88812]=song.swing;p[88813]=0;p[88814]=2; // pattern-wide, 1x
+// OS 1.12 §10.11.2. Unpacked fields checked against the Digitone SysEx
+// Toolkit's Per_Track_{Field_Mapping,Speed,Change,Reset} captures (layout 3).
+// Layout 4 retains this block. Physical readback of non-default speeds pending.
+const speeds=Object.freeze([2,1.5,1,.75,.5,.25,.125]);
+function clock(p,i){
+ validate(p);
+ check(Number.isInteger(i)&&i>=0&&i<16,'Unknown clock track');
+ const v=dv(p),o=4+1187*i,perTrack=p[88813]===1,master=v.getUint16(88808);
+ const steps=perTrack?v.getUint16(o+1164):master,speed=speeds[p[perTrack?o+1167:88814]];
+ check(p[88813]<=1&&speed&&steps>=1&&steps<=128,'Unknown track length or speed');
+ return {steps,speed,master,perTrack,change:perTrack?v.getUint16(88810):null};
+}
+// Keyboard CONFIG (§8.5.2) has a separate scope and no verified dump IDs.
+function keyboard(){return {root:null,scale:null,perTrack:null};}
+function setClocks(p,song,s){
+ const v=dv(p),perTrack=!!s.clocks?.some(Boolean);
+ v.setUint16(88808,song.steps);
+ p[88813]=perTrack?1:0;p[88814]=2;
+ if(perTrack)v.setUint16(88810,1); // CHANGE OFF, RESET at the section boundary
+ for(let i=0;i<16;i++){
+  const o=4+1187*i,{steps,speed}=s.clocks?.[i]||{steps:song.steps,speed:1};
+  check(Number.isInteger(steps)&&steps>=2&&steps<=song.steps&&speeds.includes(speed),'Invalid local track clock');
+  v.setUint16(o+1164,steps);
+  if(perTrack)p[o+1167]=speeds.indexOf(speed);
+ }
+}
+function build(target,template,song,section,slot,muted=[]){validate(target);templateCheck(template,song);check(dv(target).getUint32(0)===dv(template).getUint32(0),'Template and destination versions differ');check(target[88816]===slot,'Target kit index differs from its slot; refusing shared kit');const p=Uint8Array.from(target),v=dv(p);p.set(template.slice(K),K);const s=song.sections[section],active=activeTracks(song,section,muted);putName(p,88788,patternName(song,section));putName(p,K+8,patternName(song,section));v.setUint32(88804,song.bpm*120);p[88812]=song.swing;setClocks(p,song,s);
 p.fill(255,T,L);for(let j=L;j<88788;j+=258){p.fill(0,j,j+258);p[j]=p[j+1]=255}
-let main=[],extra=[],lane=0;for(let i=0;i<16;i++){let o=4+i*1187,tr=song.tracks[i],notes=s.notes?.[i]||tr.notes;for(let j=0;j<128;j++)v.setUint16(o+j*2,j%2?16:0);p.fill(255,o+256,o+1152);v.setUint16(o+1164,song.steps);p[o+1168]=100; // keep unmeasured defaults
-if(!active.has(i))continue;let seen=new Set();for(const n of notes){check(Number.isInteger(n.step)&&n.step>=0&&n.step<song.steps&&!seen.has(n.step),'Invalid or duplicate trig');seen.add(n.step);check(n.pitches.length>=1&&n.pitches.length<=4&&new Set(n.pitches).size===n.pitches.length,'Invalid chord');v.setUint16(o+n.step*2,n.step%2?0x0391:0x0381);n.pitches.forEach((pitch,j)=>{check(Number.isInteger(pitch)&&pitch>=0&&pitch<=127,'Invalid pitch');(j?extra:main).push([i,n.step,pitch,clamp(Math.round(n.vel),1,127),lengthCode(n.len),clamp(Math.round(n.micro*24),-23,23)&255])})}
+let main=[],extra=[],lane=0;for(let i=0;i<16;i++){let o=4+i*1187,tr=song.tracks[i],notes=s.notes?.[i]||tr.notes;for(let j=0;j<128;j++)v.setUint16(o+j*2,j%2?16:0);p.fill(255,o+256,o+1152);p[o+1168]=100; // keep unmeasured defaults
+if(!active.has(i))continue;let seen=new Set();for(const n of notes){check(Number.isInteger(n.step)&&n.step>=0&&n.step<v.getUint16(o+1164)&&!seen.has(n.step),'Invalid or duplicate trig');seen.add(n.step);check(n.pitches.length>=1&&n.pitches.length<=4&&new Set(n.pitches).size===n.pitches.length,'Invalid chord');v.setUint16(o+n.step*2,n.step%2?0x0391:0x0381);n.pitches.forEach((pitch,j)=>{check(Number.isInteger(pitch)&&pitch>=0&&pitch<=127,'Invalid pitch');(j?extra:main).push([i,n.step,pitch,clamp(Math.round(n.vel),1,127),lengthCode(n.len),clamp(Math.round(n.micro*24),-23,23)&255])})}
 // Five measured, native parameter-lock lanes. Values from the generator’s semantic sound controls.
 for(const lock of planLocks(tr,song,section,i,notes)){if(!lock.values.length)continue;let q=L+lane++*258;check(lane<=80,'P-lock capacity exceeded');p[q]=lock.id;p[q+1]=i;p.fill(255,q+2,q+258);for(const n of lock.values)v.setUint16(q+2+n.step*2,n.value*256)}}
 if(song.soundSource!=='captured'&&song.retainCapturedMix!==true&&song.mixLevels){check(song.mixLevels.length===16&&song.mixLevels.every(x=>Number.isInteger(x)&&x>=0&&x<=127),'Invalid generated mix');song.mixLevels.forEach((n,i)=>v.setUint16(K+28+i*2,n,true));} // All unused or explicitly muted tracks are silent in this pattern.
@@ -101,5 +127,5 @@ class Device{constructor(input,output){this.input=input;this.output=output;this.
  async identity(){const call=async(op)=>{let id=this.id++;return this.request(api(id,op),r=>{if(r.length<8||![240,0,32,60,16,0].every((x,i)=>r[i]===x)||r.at(-1)!==247)return;let b=unpack(r.slice(6,-1));if(b[2]*256+b[3]===id&&b[4]===op+128)return b.slice(5)})};let d=await call(1);check(d[0]===43,'Connected device is not a Digitone II');let ver=await call(2),[build,version]=new TextDecoder().decode(ver).split('\0');return {build,version}}
  async read(slot){return this.request(frame(0x60,slot),r=>{if(r[0]===240&&r[4]===21&&r[6]===80&&r[9]===slot)return {raw:r,payload:parse(r,slot)}})}
  async write(slot,payload,{fast=false}={}){check(this.output.state==='connected','Device disconnected');this.output.send(frame(0x50,slot,payload));let back=null,lastError=null;for(const delay of (fast?[600,1800,2000]:[1800,1200,2000])){await new Promise(r=>setTimeout(r,delay));try{back=await this.read(slot);if(verify(payload,back.payload))return back;lastError=Error('Read-back differs at '+bank(slot)+' after repeated read-only checks; stopped')}catch(e){lastError=e}if(this.input.state!=='connected'||this.output.state!=='connected')break}const e=Error(lastError?.message||'Unable to verify '+bank(slot));if(back)e.readback=back;throw e}}
-root.ForgeNative={appGeneratedName,patternName,activeTracks,sharedRumble,validVoice,readVoice,planLocks,FX,RUMBLE_FX,applyRumbleFX,applyGenreFX,destinationSlots,programChange,canonicalNames,pack,unpack,frame,parse,validate,build,verify,bank,hasNotes,nameOf,templateCheck,lengthCode,Device,SC,normalizeSidechain,applySidechain,readSidechain,readCompressor,knownFirmware,firmwareLayout};if(typeof module!=='undefined')module.exports=root.ForgeNative;
+root.ForgeNative={clock,keyboard,speeds,appGeneratedName,patternName,activeTracks,sharedRumble,validVoice,readVoice,planLocks,FX,RUMBLE_FX,applyRumbleFX,applyGenreFX,destinationSlots,programChange,canonicalNames,pack,unpack,frame,parse,validate,build,verify,bank,hasNotes,nameOf,templateCheck,lengthCode,Device,SC,normalizeSidechain,applySidechain,readSidechain,readCompressor,knownFirmware,firmwareLayout};if(typeof module!=='undefined')module.exports=root.ForgeNative;
 })(typeof window!=='undefined'?window:globalThis);

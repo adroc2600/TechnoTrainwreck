@@ -1,6 +1,6 @@
-"""Inline Chromium UI regression, synthetic MIDI transport. No physical writes."""
+"""Inline WebKit UI regression, synthetic MIDI transport. No physical writes."""
 from pathlib import Path
-import re, shutil, os
+import re
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parent
 html=(root/'index.html').read_text()
@@ -22,8 +22,8 @@ def inline(m):
 html=re.sub(r'<script src="([^"]+)"></script>',inline,html)
 pre='''<script>window.testStore={};Object.defineProperty(window,'localStorage',{value:{getItem:k=>testStore[k]||null,setItem:(k,v)=>testStore[k]=v}});</script>'''
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path=os.environ.get('TRAINWRECK_CHROMIUM') or shutil.which('chromium') or None,args=['--no-sandbox'])
-    page=b.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    b=pw.webkit.launch()
+    page=b.new_page(offline=True, service_workers='block');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(pre+html,wait_until='load');page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#applySource').disabled")
     assert page.locator("#resetBeforeUpload").count()==0
     assert page.evaluate("song.designMethod==='native-seeded'")
@@ -47,7 +47,8 @@ with sync_playwright() as pw:
     assert 'Selected source not applied' in page.locator('#sourceState').inner_text()
     page.locator('#quickUpload').click()
     assert 'Upload blocked' in page.locator('#operationStatus').inner_text()
-    page.locator('#kitSlot').fill('B07');page.locator('#applySource').click()
+    # Commit the input change before WebKit targets the newly enabled button.
+    page.locator('#kitSlot').fill('B07');page.locator('#kitSlot').blur();page.locator('#applySource').click()
     page.wait_for_function("song.capturedSource?.slot==='B07' && !document.querySelector('#applySource').disabled")
     assert page.evaluate(composition)==before
     assert page.evaluate('mock.reads')==[22]

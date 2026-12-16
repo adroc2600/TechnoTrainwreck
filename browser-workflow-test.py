@@ -1,5 +1,5 @@
 from pathlib import Path
-import re,json,sys,os,shutil
+import re,json,sys,os
 p=Path(__file__).resolve().parent
 fixture_path=sys.argv[1] if len(sys.argv)>1 else os.environ.get('TRAINWRECK_LIBRARY_JSON')
 if not fixture_path:
@@ -22,9 +22,9 @@ ForgeNative.Device.prototype.write=async function(slot,b){if(mock.fail)throw Err
 '''
     html=html.replace(f'<script src="{src}"></script>', '<script>'+code.replace('</script>','<\\/script>')+'</script>')
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.environ.get('TRAINWRECK_CHROMIUM') or shutil.which('chromium') or None,args=['--no-sandbox'])
+ b=pw.webkit.launch()
  for cached in [True,False]:
-  page=b.new_page(accept_downloads=True);errors=[];dialogs=[]
+  page=b.new_page(accept_downloads=True, offline=True, service_workers='block');errors=[];dialogs=[]
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
   data={'forge-library-v1':json.dumps(lib)} if cached else {}

@@ -1,9 +1,7 @@
-"""Offline Chromium regression. Synthetic patterns and an in-memory MIDI port only."""
+"""Offline WebKit regression. Synthetic patterns and an in-memory MIDI port only."""
 import base64
-import os
 from pathlib import Path
 import re
-import shutil
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent
@@ -25,6 +23,7 @@ mock.pattern = function(slot,saved=false){
   v.setUint32(o,0xbeefbace);v.setUint32(o+4,3);v.setUint32(o+355,0xbacef00c);
   p.set(new TextEncoder().encode((saved?'SOURCE ':'PRESET ')+(i+1)),o+12);
   p[o+244]=saved&&i===3?1:i%4;
+  p[o+94]=32+i%4;
   v.setUint16(89088+28+i*2,80-i,true);p.set([0,129,0],99353+i*5);
   if(saved){p[o+80]=slot;p[o+70]=13+i;}
  }
@@ -77,8 +76,7 @@ def inline(match):
 
 html = re.sub(r'<script src="([^"]+)"></script>', inline, (ROOT/'index.html').read_text())
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.getenv('TRAINWRECK_CHROMIUM') or
-                                 shutil.which('chromium') or None, args=['--no-sandbox'])
+    browser = pw.webkit.launch()
     page = browser.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -106,9 +104,14 @@ with sync_playwright() as pw:
 
     loc('#soundSource').select_option('scratch')
     loc('#genre').select_option('Acid Techno')
+    loc('#rootNote').select_option('F♯')
+    loc('#musicalScale').select_option('Phrygian dominant')
+    js("fakeOutput.state='disconnected'")
     loc('#generate').click()
     assert js("song.soundSource==='scratch' && song.tracks.every(t=>t.recipe&&!t.presetBytes)")
     assert not js("window.ForgePersonalLibrary?.length||mock.reads.length||mock.writes.length")
+    assert js("song.root==='F♯' && song.harmonyScale.name==='Phrygian dominant'")
+    js("fakeOutput.state='connected'")
     loc('#quickUpload').click()
     assert 'blocked' in loc('#operationStatus').inner_text().lower()
     draft = js("JSON.stringify([song.seed,song.sections.map(s=>s.notes),song.tracks.map(t=>t.recipe)])")
@@ -125,6 +128,17 @@ with sync_playwright() as pw:
     assert 'outside the source' in loc('#operationStatus').inner_text()
     assert js("mock.writes.length===0 && mock.reads.length===0")
     loc('#destinationBank').select_option('1')
+    # Start with no cached defaults, no preset library and no manual Read.
+    loc('#forgetInit').click()
+    assert loc('#forgetInit').is_disabled()
+    loc('#generate').click()
+    wait("!document.getElementById('generate').disabled")
+    assert js("mock.reads.length===1 && mock.reads[0]===127 && !mock.writes.length")
+    assert js("song.tracks.every(t=>t.soundOrigin.automatic && t.soundOrigin.witnessTrack && t.presetBytes.length===359)")
+    assert js("Initializer.missing(Initializer.create().get(3)).length===0")
+    assert loc('#rootNote').input_value()=='F♯'
+    assert loc('#musicalScale').input_value()=='Phrygian dominant'
+    js('mock.reads=[]')
     kick, seed = patch(0), js('song.seed')
     loc('#keepSound0').check()
     loc('#generate').click()

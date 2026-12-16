@@ -1,6 +1,6 @@
-"""Inline Chromium UI regression, synthetic MIDI transport. No physical writes."""
+"""Inline WebKit UI regression, synthetic MIDI transport. No physical writes."""
 from pathlib import Path
-import re, shutil, os
+import re
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parent
 html=(root/'index.html').read_text()
@@ -21,9 +21,21 @@ def inline(m):
     return '<script>'+code.replace('</script>','<\\/script>')+'</script>'
 html=re.sub(r'<script src="([^"]+)"></script>',inline,html)
 pre='''<script>window.testStore={};Object.defineProperty(window,'localStorage',{value:{getItem:k=>testStore[k]||null,setItem:(k,v)=>testStore[k]=v}});</script>'''
+def comparison_page(browser):
+    # Allow local file and blob reads when reloading downloaded comparisons.
+    page = browser.new_page(service_workers='block')
+    page.route('https://**/*', lambda route: route.abort())
+    page.route('http://**/*', lambda route: route.abort())
+    return page
+
+def uploaded_json(page, name, data):
+    page.locator('#file').set_input_files({'name': name, 'mimeType': 'application/json', 'buffer': data})
+    page.wait_for_function("!document.getElementById('file').files.length")
+    assert not page.locator('#status').evaluate("n => n.classList.contains('warn')"), page.locator('#status').text_content()
+
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path=os.environ.get('TRAINWRECK_CHROMIUM') or shutil.which('chromium') or None,args=['--no-sandbox'])
-    page=b.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    b=pw.webkit.launch()
+    page=b.new_page(offline=True, service_workers='block');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(pre+html,wait_until='load');page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#applySource').disabled")
     assert page.locator("#resetBeforeUpload").count()==0
     assert page.locator('#saveAcidComparison').is_hidden()
@@ -89,7 +101,8 @@ with sync_playwright() as pw:
     assert 'Selected source not applied' in page.locator('#sourceState').inner_text()
     page.locator('#quickUpload').click()
     assert 'Upload blocked' in page.locator('#operationStatus').inner_text()
-    page.locator('#kitSlot').fill('B07');page.locator('#applySource').click()
+    # Commit the input change before WebKit targets the newly enabled button.
+    page.locator('#kitSlot').fill('B07');page.locator('#kitSlot').blur();page.locator('#applySource').click()
     page.wait_for_function("song.capturedSource?.slot==='B07' && !document.querySelector('#applySource').disabled")
     assert page.evaluate(composition)==before
     assert page.evaluate('mock.reads')==[22]
@@ -138,7 +151,7 @@ with sync_playwright() as pw:
     assert not errors,errors
     print('PASS: explicit six-pattern upload, opt-in preset reroll and mode-switch uploads, exact stored patch bytes, unchanged composition, no writes after opt-out',flush=True)
     # Start with no Keep selections and no enabled upload options.
-    page=b.new_page()
+    page=comparison_page(b)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(pre+html,wait_until='load')
     page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#generate').disabled")
@@ -150,13 +163,13 @@ with sync_playwright() as pw:
         page.locator('#saveAcidComparison').click()
     assert page.evaluate("JSON.stringify(song)")==original_song
     assert exported.value.suggested_filename.endswith('-T08-comparison.json')
-    page.locator('#file').set_input_files({'name':'comparison.json','mimeType':'application/json','buffer':Path(exported.value.path()).read_bytes()})
+    uploaded_json(page, 'comparison.json', Path(exported.value.path()).read_bytes())
     page.wait_for_function("song.acidComparison?.kind==='groove'")
     assert page.locator('#saveAcidComparison').is_hidden()
     assert page.evaluate('song.sections.map(s=>s.name)')==['MOD 0','MOD 25','MOD 50','MOD 75','MOD 100','REF 0']
     assert page.evaluate("ForgeReport.make(song).includes('Groove comparison')")
     assert page.evaluate("mock.reads.length===0 && mock.writes===0")
-    page.locator('#file').set_input_files({'name':'original.json','mimeType':'application/json','buffer':original_song.encode()})
+    uploaded_json(page, 'original.json', original_song.encode())
     page.wait_for_function("!song.acidComparison")
     assert page.evaluate("JSON.stringify(song)")==original_song
     print('PASS: Acid comparison download, reload and return to original song with zero device activity',flush=True)
@@ -175,7 +188,7 @@ with sync_playwright() as pw:
     assert not errors,errors
     print('PASS: Acid manual kick, T09 and T08 selections preserve the other 15 patches and mixer with no device activity',flush=True)
     # Start with no Keep selections and no enabled upload options.
-    page=b.new_page()
+    page=comparison_page(b)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(pre+html,wait_until='load')
     page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#generate').disabled")
@@ -187,13 +200,13 @@ with sync_playwright() as pw:
         page.locator('#saveDetroitComparison').click()
     assert page.evaluate("JSON.stringify(song)")==original_song
     assert exported.value.suggested_filename.endswith('-T10-comparison.json')
-    page.locator('#file').set_input_files({'name':'comparison.json','mimeType':'application/json','buffer':Path(exported.value.path()).read_bytes()})
+    uploaded_json(page, 'comparison.json', Path(exported.value.path()).read_bytes())
     page.wait_for_function("!!song.detroitComparison")
     assert page.locator('#saveDetroitComparison').is_hidden()
     assert page.evaluate('song.sections.map(s=>s.name)')==['MOD 0','MOD 25','MOD 50','MOD 75','MOD 100','REF 0']
     assert page.evaluate("ForgeReport.make(song).includes('Groove comparison')")
     assert page.evaluate("mock.reads.length===0 && mock.writes===0")
-    page.locator('#file').set_input_files({'name':'original.json','mimeType':'application/json','buffer':original_song.encode()})
+    uploaded_json(page, 'original.json', original_song.encode())
     page.wait_for_function("!song.detroitComparison")
     assert page.evaluate("JSON.stringify(song)")==original_song
     print('PASS: Detroit comparison download, reload and return to original song with zero device activity',flush=True)
@@ -214,7 +227,7 @@ with sync_playwright() as pw:
     print('PASS: Detroit kick, bass and key overrides preserve the other records, routing and arrangement',flush=True)
     # Every other profile should offer a comparison for its actual foreground,
     # including percussion. Start on a clean page with automatic upload off.
-    page=b.new_page()
+    page=comparison_page(b)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(pre+html,wait_until='load')
     page.wait_for_function("document.querySelector('#nativeIdentity').textContent.includes('DNII 1.12') && !document.querySelector('#generate').disabled")
@@ -248,7 +261,7 @@ with sync_playwright() as pw:
             button.click()
         assert exported.value.suggested_filename.endswith(f'-T{track+1:02d}-comparison.json')
         assert page.evaluate("JSON.stringify(song)")==original
-        page.locator('#file').set_input_files({'name':'comparison.json','mimeType':'application/json','buffer':Path(exported.value.path()).read_bytes()})
+        uploaded_json(page, 'comparison.json', Path(exported.value.path()).read_bytes())
         page.wait_for_function("!!song.phraseComparison")
         assert button.is_hidden()
         assert page.evaluate('song.phraseComparison.track')==track
@@ -278,7 +291,7 @@ with sync_playwright() as pw:
             select_only(track,'CHORD · FM Tone')
             assert page.evaluate("!song.phraseComparison && song.sections.every(s=>s.notes[song.genreCore.phrase.track].every(n=>n.cutoffLock===undefined))")
             assert button.is_hidden()
-        page.locator('#file').set_input_files({'name':'original.json','mimeType':'application/json','buffer':original.encode()})
+        uploaded_json(page, 'original.json', original.encode())
         page.wait_for_function("!song.phraseComparison && song.sections[1].name==='Groove'")
         assert page.evaluate('JSON.stringify(song)')==original
         assert page.evaluate('mock.reads.length===0 && mock.writes===0')

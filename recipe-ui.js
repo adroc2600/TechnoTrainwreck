@@ -28,9 +28,9 @@ function render(song,muted=[]){
   const d=el('details',null,'recipeCard');d.dataset.track=i;d.open=open.has(String(i));
   const events=song.sections.map((sec,k)=>active[k].has(i)?root.Forge.sectionNotes(song,i,k):[]);
   const used=events.some(x=>x.length);
-  const title='T'+String(i+1).padStart(2,'0')+' · '+(t.name||root.Forge.layout[i][0])+
+  const title='T'+String(i+1).padStart(2,'0')+' · '+(state.role(song,i,muted)||root.Forge.layout[i][0])+
    (t.unused?'':' · '+t.machine+(t.presetName?' · '+t.presetName:''));
-  d.append(el('summary',title+(used?'':muted.includes(i)?' · Muted':' · Unused')));
+  d.append(el('summary',title+(used||i===12?'':muted.includes(i)?' · Muted':' · Unused')));
   const level=(song.soundSource==='captured'||song.retainCapturedMix===true)?song.capturedMix?.levels[i]:song.mixLevels?.[i];
   const origin=state.soundOrigin(t);
   const source=origin?origin.label:t.keptSound?'Kept sound':t.recipe?'Generated recipe':t.nativeDesign?'Native design':t.presetBytes?'Retained preset':'Awaiting sound assignment';
@@ -39,6 +39,7 @@ function render(song,muted=[]){
    const from=['scratch','pattern'].includes(origin.root)?[origin.slot,Number.isInteger(origin.sourceTrack)?'T'+String(origin.sourceTrack).padStart(2,'0'):''].filter(Boolean).join(' '):'';
    d.append(el('p',[from,origin.name,origin.machine,origin.amount,origin.materialized?origin.changed===false?'Sound unchanged':'Native sound':'Draft · initialization pending',
     t.sequenceOrigin&&'Sequence '+t.sequenceOrigin].filter(Boolean).join(' · ')));
+   if(origin.automatic)d.append(el('p','Automatic baseline · matching machine settings on two tracks of an empty pattern.'));
    for(const reason of new Set([origin.reason,origin.selection]))if(reason)d.append(el('p',reason));
   }
   const arp=state.arp(t,events.flat(),i===12&&(song.arpInputTrack===12||!!song.arpPlan));

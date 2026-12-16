@@ -6,7 +6,7 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
  const kept=new Set(keep);
  for(const i of kept)if(!Number.isInteger(i)||i<0||i>=16||!current.tracks[i]?.presetBytes)throw Error('Keep Sound requires an assigned native patch on each selected track');
  const F=root.Forge||(typeof require==='function'?require('./engine'):null);
- const next=F.generate({genre:current.genre,bpm:current.bpm,bars:current.bars,complexity:current.complexity,swing:current.swing,seed:current.seed});
+ const next=F.generate({genre:current.genre,bpm:current.bpm,bars:current.bars,complexity:current.complexity,swing:current.swing,seed:current.seed,retainKey:current});
  if(soundSeed!==undefined){if(!Number.isInteger(soundSeed)||soundSeed<0||soundSeed>0xffffffff)throw Error('Invalid sound seed');next.soundSeed=soundSeed;}
  next.soundRerollPrevious=current.tracks.map(t=>({seed:t.nativeDesign?.seed||t.presetName,machine:t.machine,variant:t.soundVariant,timbre:soundSeed===undefined?undefined:coreData(t)}));
  next.soundSourceSwapDraft=true; if(current.harmonyScale)next.harmonyScale=structuredClone(current.harmonyScale);else delete next.harmonyScale;
@@ -27,6 +27,8 @@ function swap(current,assign,{soundSeed,keep=[]}={}){
  if(current.composition)next.composition=structuredClone(current.composition);
  if(current.genreCore)next.genreCore=structuredClone(current.genreCore);else delete next.genreCore;
  next.root=current.root;
+ if(current.keySelection)next.keySelection=structuredClone(current.keySelection);
+ if(current.arpDecision)next.arpDecision=structuredClone(current.arpDecision);else delete next.arpDecision;
  if(current.harmonyChords)next.harmonyChords=structuredClone(current.harmonyChords);else delete next.harmonyChords;
  if(current.arpPlan)next.arpPlan=structuredClone(current.arpPlan);else delete next.arpPlan;
  if(Number.isInteger(current.arpInputTrack))next.arpInputTrack=current.arpInputTrack;else delete next.arpInputTrack;

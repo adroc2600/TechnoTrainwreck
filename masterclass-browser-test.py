@@ -1,7 +1,6 @@
 """Offline guide smoke test. Set TRAINWRECK_SCREENSHOTS to a temporary directory for previews."""
 import os
 from pathlib import Path
-import shutil
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent
@@ -9,8 +8,10 @@ PREVIEWS = os.environ.get('TRAINWRECK_SCREENSHOTS')
 DEPTHS = ['quick', 'detailed', 'full']
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.environ.get('TRAINWRECK_CHROMIUM') or shutil.which('chromium'))
-    context = browser.new_context(offline=True, service_workers='block')
+    browser = pw.webkit.launch()
+    # WebKit treats file navigation as offline traffic. Block HTTP(S)
+    # from the start and enable network emulation once local files load.
+    context = browser.new_context(service_workers='block')
     context.add_init_script("""Object.defineProperty(navigator, 'requestMIDIAccess', {
         value: async () => { throw Error('Simulated MIDI permission denied') }
     })""")
@@ -20,6 +21,7 @@ with sync_playwright() as pw:
     app = context.new_page()
     app.on('pageerror', lambda error: errors.append(str(error)))
     app.goto((ROOT / 'index.html').as_uri())
+    context.set_offline(True)
     depth = app.locator('#guideDepth')
     assert depth.input_value() == 'full' and not app.locator('#autoGuide').is_checked()
     assert depth.locator('option').evaluate_all('opts => opts.map(o => o.value)') == DEPTHS

@@ -24,6 +24,6 @@ for(const v of [2,3]){const lib=names.flatMap(n=>[0,1,2,3].map(m=>B.preset(raw(n
   }
  }assert.equal(JSON.stringify(lib),before);
 }
-console.log({songs,encodes,arpSongs,uniSongs,modes:[...modes],shapes:[...shapes],arpModes:[...arpModes],example:example?.genre});assert.equal(modes.size,6);assert(shapes.size>=5);assert(arpModes.size>=2);assert(arpSongs>10&&uniSongs>10);assert(example&&unisonExample);const html=R.make(example);assert(html.includes('Harmony and performance')&&html.includes('Native ARP')&&html.includes('Native unison')&&html.includes(example.harmonyScale.name));
+console.log({songs,encodes,arpSongs,uniSongs,modes:[...modes],shapes:[...shapes],arpModes:[...arpModes],example:example?.genre});assert(modes.size>=10&&modes.has('Minor pentatonic')&&modes.has('Diminished'));assert(shapes.size>=5);assert(arpModes.size>=2);assert(arpSongs>10&&uniSongs>10);assert(example&&unisonExample);const html=R.make(example);assert(html.includes('Harmony and performance')&&html.includes('Native ARP')&&html.includes('Native unison')&&html.includes(example.harmonyScale.name));
 if(process.argv[2]){fs.writeFileSync(process.argv[2],html);fs.writeFileSync(process.argv[2].replace('Harmony-example','Unison-example'),R.make(unisonExample));}
 console.log({songs,encodes,arpSongs,uniSongs,chords,swaps,kept,scales:[...modes],shapes:[...shapes],arpModes:[...arpModes],example:example.genre});
