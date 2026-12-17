@@ -212,8 +212,9 @@ function resolve(current,opts){
  // A sound-only reroll cannot create the input required by the native arp.
  const allowArp=regenerate.has(12)||current?.sections.some(s=>s.tracks.includes(12)&&
   s.notes?.[12]?.some(n=>n.pitches.length>1&&n.len>=2));
- const previousSounds=!newSong&&!replacing.length?current.tracks:undefined;
- const candidate=Scratch.create(S.plan(fresh),{version,soundSeed,required,allowArp,previous:previousSounds});
+ // Both and Generate also reroll sounds. Only requested, unlocked scratch
+ // rows compare against the previous palette, independently of note locks.
+ const candidate=Scratch.create(S.plan(fresh),{version,soundSeed,required,allowArp,previous:current?.tracks});
  const result=copy(newSong?candidate:current);
  if(!newSong&&result.soundSource==='captured')result.retainCapturedMix=true;
  result.mixLevels??=copy(candidate.mixLevels);
@@ -300,7 +301,7 @@ function resolve(current,opts){
  // rows. In particular, T13 must use the available voices and held inputs of
  // this arrangement, even on a sound-only reroll.
  if(initializers&&required.length){
-  const built=Scratch.materialize(result,initializers,version,required,opts.allowTone,previousSounds);
+  const built=Scratch.materialize(result,initializers,version,required,opts.allowTone);
   for(const i of required)result.tracks[i]=built.tracks[i];
   const t=result.tracks[12];
   if(required.includes(12)&&result.arpInputTrack===12&&!t.presetBytes[331]){

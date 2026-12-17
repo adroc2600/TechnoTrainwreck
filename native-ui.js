@@ -64,7 +64,8 @@ function refreshSources(connected){
   }
   $('kitState').textContent='Captured slots for layout v'+version()+' · '+(Object.keys(compatibleKits(version())).join(', ')||'none');
   $('sourceState').textContent=sourcePending||pendingRows.size?'Source changes pending. Apply or generate before uploading.':
-   song?.sourceConfig&&isComplete()?'Current song has native sound records for all tracks. See the palette for individual sources.':
+   song?.sourceConfig&&isComplete()?(verified===fingerprint()?'Current song verified on the Digitone II.':
+    'Local sounds ready. Upload the current song to hear changes on the Digitone II.'):
    scratch&&draftMachines().length?'Scratch draft. Waiting for compatible native sounds.':'Apply settings to resolve your sounds.';
   $('sourceState').classList.toggle('warn',!assigned());
  }
@@ -139,9 +140,12 @@ async function applyParts(what,tracks=allTracks,{generate=false,discover=generat
   const newSong=generate?{root:$('rootNote').value,scale:$('musicalScale').value,genre:$('genre').value,bpm:+$('bpm').value,bars:+$('bars').value,
    complexity:+$('complexity').value,swing:+$('swing').value,seed,sidechain:window.forgeReadSidechain?.()}:null;
   const sounds=what==='Sequence'?[]:tracks,sequences=what==='Sound'?[]:tracks;
+  const {held,preserved,eligible}=soundSelection(config,sounds);
   if(!generate&&tracks.every(i=>(!sounds.includes(i)||keepSounds.has(i))&&
      (!sequences.includes(i)||controls.keeps().includes(i)))){
-   sourceFeedback('Both requested changes are locked. Release a lock to regenerate.');return false;
+   sourceFeedback(what==='Sound'?'Sound kept. Uncheck Keep Sound to change it.':
+    what==='Sequence'?'Sequence kept. Uncheck Keep sequence to change it.':
+    'Both requested changes are locked. Release a lock to regenerate.');return false;
   }
   const previous=song;
   const options={config,library,kits:compatibleKits(versionNow),
@@ -150,31 +154,61 @@ async function applyParts(what,tracks=allTracks,{generate=false,discover=generat
   // Resolve sources, locks and exact machine choices before reading anything.
   // Reuse both seeds when binding. Explicitly retained voices never enter the request.
   let next=E.resolve(previous,options),reason='';
-  const fresh=sounds.filter(i=>!keepSounds.has(i)&&E.request(config,i).kind==='scratch');
+  const fresh=eligible.filter(i=>E.request(config,i).kind==='scratch');
   const required=[...new Set(fresh.map(i=>next.tracks[i].machine))];
   if(required.length){
    const found=await ensureMachines(required,versionNow,discover);
    reason=found.reason;
    if(found.set)next=E.resolve(previous,{...options,initializers:found.set,allowTone:true});
-   else if(!generate&&tracks.length<16&&fresh.some(i=>previous.tracks[i].presetBytes)){
-    // Never replace a ready individual sound with an unbound draft.
+   else if(eligible.length<allTracks.length&&fresh.some(i=>previous.tracks[i].presetBytes)){
+    // Apply and Generate pass all 16 rows even with just one sound unlocked.
+    // Never replace a ready selection with unbound drafts.
     throw Error(reason);
    }
   }
   const changed=window.ForgeSourceSwitch.differences(previous,next);
-  stop();song=next;lastPaletteChange={song,tracks:changed};verified=null;lastGuideContext=null;
+  const details=changed.map(i=>[i,scratchChange(previous.tracks[i],next.tracks[i])]);
+  stop();song=next;lastPaletteChange={song,tracks:changed,details:new Map(details)};verified=null;lastGuideContext=null;
   for(const i of sounds)pendingRows.delete(i);
   if(sounds.length===16||sounds.length&&song.sourceConfig?.mode===previous.sourceConfig?.mode)sourcePending=false;
   if(generate){muted.clear();selectedSection=1;}
   render(generate);buttonsNative();
   const draft=song.tracks.filter(t=>!t.presetBytes);
-  const summary=changed.length+' patch records changed'+(changed.length?' ('+changed.map(trackLabel).join(', ')+')':'')+'. '+(sequences.length?
+  const summary=changed.length+(draft.length?' sound assignment':' patch record')+(changed.length===1?'':'s')+' changed'+
+   (changed.length?' ('+changed.map(trackLabel).join(', ')+')':'')+'. '+
+   (held.length?held.length+' kept. ':'')+
+   (preserved.length?'Preserve current on '+preserved.map(trackLabel).join(', ')+'. ':'')+(sequences.length?
    sequences.filter(i=>!controls.keeps().includes(i)&&!song.tracks[i].unused).length+' sequences generated. ':'Sequence retained except for unused tracks. ')+
    (draft.length?'Draft only. Missing native sounds on '+allTracks.filter(i=>!song.tracks[i].presetBytes).map(trackLabel).join(', ')+'. '+reason+' Upload disabled. ':'')+
    alternativeSummary()+song.sourceBalance.notes.join(' ');
   sourceFeedback(summary,!!draft.length);status(summary,!!draft.length);msg(summary,!!draft.length);
   return true;
  }catch(e){errorSource(e);return false;}
+}
+function soundSelection(config,tracks){
+ const held=[],preserved=[],eligible=[];
+ for(const i of tracks){
+  if(keepSounds.has(i))held.push(i);
+  else if(config.mode&&E.request(config,i).kind==='current')preserved.push(i);
+  else eligible.push(i);
+ }
+ return {held,preserved,eligible};
+}
+// Show a real control from the most recent sound operation. Compare decoded
+// native values only on the same machine, without presenting raw words.
+function scratchChange(before,after){
+ if(after.soundOrigin?.kind!=='scratch'||!after.presetBytes||!before.presetBytes)return '';
+ if(before.machine!==after.machine)return before.machine+' → '+after.machine;
+ const old=S.describePreset(before),next=S.describePreset(after);
+ let largest=0,detail='';
+ for(const {id,name} of S.describe(after)){
+  if(id<33||id>91||!old[id].known||old[id].value>0x7fff)continue;
+  const delta=Math.abs(next[id].value-old[id].value);
+  if(delta<=largest)continue;
+  largest=delta;
+  detail=name+' '+Number((old[id].value/256).toFixed(2))+' → '+next[id].value/256;
+ }
+ return detail;
 }
 function bindDraft(set){
  const bound=E.bindDraft(song,set,version(),true);
@@ -250,11 +284,20 @@ const version=()=>identity?.version==='1.12'?3:identity?.version==='1.10D'?2:loc
  if(song?.tracks?.some((t,i)=>i!==12&&t.presetBytes?.[331]&&!t.unused))
   reasons.push('A source has ARP enabled or unknown outside T13. Select an ARP-off sound for that track.');
  if((curated()&&slots.includes(sourceIndex()))||protectedSlots.some(s=>slots.map(N.bank).includes(s)))reasons.push('Choose a destination outside the source pattern.');if((curated()||protectedSlots.length)&&resetRequested())reasons.push('Full project initialization is disabled when using your own sounds.');if(!song||!assigned())reasons.push(curated()?'Choose a saved source pattern and reload sounds or Generate.':'Load the selected sound source, or Generate.');return reasons}function updateQuick(){const reasons=uploadBlockers(),dest=N.bank(slots[0])+'–'+N.bank(slots[5]);$('quickUpload').disabled=busy;$('recoverUpload').disabled=busy||!failed||!connectedNow();$('nativeRecover').disabled=$('recoverUpload').disabled;$('quickMismatch').disabled=busy||(!mismatch&&!failureInfo);$('quickUpload').textContent=failed?'Recover blocked upload (read only)':'Upload current song to '+dest;$('uploadReady').textContent=busy?'Native operation in progress; controls will unlock when it ends.':reasons.length?'Upload blocked: '+reasons.join(' '):verified===fingerprint()?'Current song verified in '+dest+'. Generate another song or select a different bank.':'Ready to upload current song to '+dest+'.'+(previousWrite?' Stop playback and select a non-destination pattern before replacing it.':'');$('uploadReady').classList.toggle('warn',!busy&&reasons.length>0);$('parkingNotice').textContent='Before uploading: stop the Digitone II, exit Song/Perform Kit mode and select '+(slots[0]>=112?'A15':'H15')+' or another pattern outside '+dest+'. Use a disposable scratch project. Upload starts immediately; '+(folder?'verified backups are enabled.':'backups are off, so overwritten patterns cannot be recovered through Techno Trainwreck.')}function sourceFeedback(text,warn=false){$('sourceFeedback').textContent=text;$('sourceFeedback').classList.toggle('warn',warn)}
-function renderKeeps(){const grid=$('keepSoundGrid');if(!grid)return;const canKeep=i=>!!song?.tracks?.[i]?.presetBytes&&!song.tracks[i].unused;for(const i of keepSounds)if(!canKeep(i))keepSounds.delete(i);grid.replaceChildren();for(let i=0;i<16;i++){const t=song?.tracks?.[i],label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span');input.type='checkbox';input.id='keepSound'+i;input.checked=keepSounds.has(i);input.disabled=busy||sourceAction||procedural()||!canKeep(i);input.onchange=()=>{if(input.checked)keepSounds.add(i);else {keepSounds.delete(i);releaseOverrides([i]);if($('overridesDetails').open){const c=compatibility();renderOverrides(c.pool,c)}}buttonsNative()};name.textContent='T'+String(i+1).padStart(2,'0')+' '+(t?displayRole(i):window.Forge.layout[i][0]);label.style.cssText='display:flex;align-items:center;gap:7px;margin:0;min-width:0';label.title=t?.presetName||'No native sound assigned';label.append(input,name);grid.append(label)}$('keepSoundCount').textContent=keepSounds.size+' kept · '+(16-keepSounds.size)+' eligible to change';$('keepAllSounds').disabled=busy||sourceAction||procedural()||!song?.tracks?.some(t=>t.presetBytes);$('changeAllSounds').disabled=busy||sourceAction||(!keepSounds.size&&!Object.keys(overrides()).length);$('resetRoleOverrides').disabled=busy||sourceAction||!Object.keys(overrides()).length;const n=Object.keys(overrides()).filter(i=>!keepSounds.has(+i)).length;$('overrideNotice').textContent=n?n+' saved preset override(s) on unchecked tracks will be released on the next sound change.':'Keep Sound is the only lock during sound changes.';}
+function renderKeeps(){const grid=$('keepSoundGrid');if(!grid)return;const canKeep=i=>!!song?.tracks?.[i]?.presetBytes&&!song.tracks[i].unused;for(const i of keepSounds)if(!canKeep(i))keepSounds.delete(i);grid.replaceChildren();for(let i=0;i<16;i++){const t=song?.tracks?.[i],label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span');input.type='checkbox';input.id='keepSound'+i;input.checked=keepSounds.has(i);input.disabled=busy||sourceAction||procedural()||!canKeep(i);input.onchange=()=>{if(input.checked)keepSounds.add(i);else {keepSounds.delete(i);releaseOverrides([i]);if($('overridesDetails').open){const c=compatibility();renderOverrides(c.pool,c)}}buttonsNative()};name.textContent='T'+String(i+1).padStart(2,'0')+' '+(t?displayRole(i):window.Forge.layout[i][0]);label.style.cssText='display:flex;align-items:center;gap:7px;margin:0;min-width:0';label.title=t?.presetName||'No native sound assigned';label.append(input,name);grid.append(label)}
+ const {preserved,eligible}=soundSelection(controls.config(),allTracks);
+ $('keepSoundCount').textContent=keepSounds.size+' kept · '+
+  (preserved.length?'Preserve current on '+preserved.map(trackLabel).join(', ')+' · ':'')+
+  eligible.length+' eligible to change';
+ $('keepAllSounds').disabled=busy||sourceAction||procedural()||!song?.tracks?.some(t=>t.presetBytes);$('changeAllSounds').disabled=busy||sourceAction||(!keepSounds.size&&!Object.keys(overrides()).length);$('resetRoleOverrides').disabled=busy||sourceAction||!Object.keys(overrides()).length;const n=Object.keys(overrides()).filter(i=>!keepSounds.has(+i)).length;$('overrideNotice').textContent=n?n+' saved preset override(s) on unchecked tracks will be released on the next sound change.':'Preserve current also protects an unchecked track. Choose Follow global to let the selected source change it.';}
 $('keepAllSounds').onclick=()=>{if(!busy&&!sourceAction){song?.tracks.forEach((t,i)=>{if(t.presetBytes&&!t.unused)keepSounds.add(i)});buttonsNative()}};
 $('changeAllSounds').onclick=()=>{if(!busy&&!sourceAction){keepSounds.clear();releaseOverrides(Array.from({length:16},(_,i)=>i));libraryStatus()}};
 $('resetRoleOverrides').onclick=()=>{if(busy||sourceAction)return;releaseOverrides(Array.from({length:16},(_,i)=>i));libraryStatus();sourceFeedback('Preset overrides cleared for this genre and firmware. Keep Sound checkboxes are unchanged.');};
-function renderPalette(){const box=$('paletteDetails');if(!box)return;const changed=lastPaletteChange?.song===song?lastPaletteChange.tracks:[];box.replaceChildren();if(!song)return;for(let i=0;i<song.tracks.length;i++){const t=song.tracks[i],line=document.createElement('div');if(t.unused){line.textContent=trackLabel(i)+' '+displayRole(i)+' · Unused · no trigs';box.append(line);continue;}line.textContent='T'+String(i+1).padStart(2,'0')+' '+displayRole(i)+' · '+(t.presetName||'Unassigned')+' · '+t.machine+' · patch '+(t.presetBytes||t.recipe?window.ForgeSourceSwitch.patchId(t):'—')+(t.soundVariant?' · '+t.soundVariant:'')+(t.nativeArp?' · ARP '+t.nativeArp.mode+' '+t.nativeArp.speed:'')+(t.voiceUnison?.enabled?' · UNISON '+t.voiceUnison.amount+'v':'')+(t.soundOrigin?' · '+t.soundOrigin.kind:'')+(keepSounds.has(i)?' · KEEP':'')+(changed.includes(i)?' · CHANGED':'');box.append(line)}}
+function renderPalette(){const box=$('paletteDetails');if(!box)return;const last=lastPaletteChange?.song===song?lastPaletteChange:null;box.replaceChildren();if(!song)return;for(let i=0;i<song.tracks.length;i++){const t=song.tracks[i],line=document.createElement('div');if(t.unused){line.textContent=trackLabel(i)+' '+displayRole(i)+' · Unused · no trigs';box.append(line);continue;}line.textContent='T'+String(i+1).padStart(2,'0')+' '+displayRole(i)+' · '+(t.presetName||'Unassigned')+' · '+t.machine+' · patch '+(t.presetBytes||t.recipe?window.ForgeSourceSwitch.patchId(t):'—')+(t.soundVariant?' · '+t.soundVariant:'')+(t.nativeArp?' · ARP '+t.nativeArp.mode+' '+t.nativeArp.speed:'')+(t.voiceUnison?.enabled?' · UNISON '+t.voiceUnison.amount+'v':'')+(t.soundOrigin?' · '+t.soundOrigin.kind:'')+(keepSounds.has(i)?' · KEEP':'')+
+  (last?.tracks.includes(i)?' · CHANGED last time'+(last.details?.get(i)?' · '+last.details.get(i):''):'');
+  box.append(line);
+ }
+}
 function buttonsNative(){let connected=connectedNow();$('diagnoseH01').disabled=busy||!connected;$('inspectBank').disabled=busy||!connected;$('soundAudit').disabled=busy||!connected;$('saveBankAudit').disabled=busy||!bankAudit;$('auditCompare').disabled=busy;$('selectHardware').disabled=busy||!connected;$('saveMismatch').disabled=busy||!mismatch;$('scanLibrary').disabled=busy||!connected;$('applySource').textContent=curated()?(connected?'Reload sounds from saved pattern':'Use captured sounds'):procedural()?'Generate different patches (legacy)':'designed'===$('soundSource').value?'Generate different patches':'Load different existing presets';$('applySource').disabled=busy||sourceAction||(curated()&&!connected&&!matchingKit());$('soundSource').disabled=busy||sourceAction;$('roleOverrides').querySelectorAll('select').forEach(el=>el.disabled=busy||sourceAction||curated()||procedural());$('genre').disabled=busy||sourceAction;$('kitSlot').disabled=busy||sourceAction;$('uploadPalette').disabled=busy||sourceAction||uploadBlockers().length>0||resetRequested();$('autoPalette').disabled=busy||sourceAction||!eligible();renderKeeps();renderPalette();const currentMode=actualSource();$('sourceState').textContent=(assigned()?'Current song uses: ':'Selected source not applied. Current song uses: ')+({designed:'generated native-seeded patches',library:'existing presets',captured:'your saved pattern sounds',procedural:'legacy generated patches',unassigned:'no complete sound assignment'}[currentMode])+'.'+(song?.keptSoundTracks?.length?' '+song.keptSoundTracks.length+' tracks retained from the previous palette.':'')+(assigned()?(verified===fingerprint()?' Current song verified on the DN2.':' Local changes only — upload to hear them on the DN2.'):' Choose a sound source or Generate before uploading.');$('sourceState').classList.toggle('warn',!assigned());$('ownSounds').hidden=!curated();const kit=matchingKit();$('kitState').textContent=kit?'Saved '+(kit.sourceSlot||'legacy')+' kit · '+$('genre').value+' · sound v'+kit.version+' · 16 ordered tracks'+((kit.fx?.reverbHP===undefined||kit.fx?.chorusVolume===undefined)?' · recapture for complete mapped FX':''):'Source will be read on Reload sounds or Generate.';$('importLibrary').disabled=busy;$('scanProject').disabled=busy||!connected;$('scanReport').disabled=busy;$('probeLibrary').disabled=busy||!connected;$('saveLibrary').disabled=busy||!library.length;if(resetControl())resetControl().disabled=busy;$('backupFolder').disabled=busy;$('nativeExport').disabled=busy||!connected||!assigned();$('nativeAuto').disabled=busy||!eligible()||(curated()?(sourceIndex()===null||slots.includes(sourceIndex())):!readySource());$('generate').textContent=$('nativeAuto').checked?'⟳ Generate & upload song':'⟳ Generate new song';refreshSources(connected);updateQuick()}function dirty(){buttonsNative()}window.forgeNativeDirty=dirty;
 function lock(v){busy=v;for(const el of document.querySelectorAll('main input,main button,main select')){if(v){el.dataset.beforeNative=el.disabled?'1':'0';el.disabled=true}else if('beforeNative'in el.dataset){el.disabled=el.dataset.beforeNative==='1';delete el.dataset.beforeNative}}if(!v){if(portChangePending&&!detectionJob&&!scanJob){portChangePending=false;queueMicrotask(onPortsChanged)}try{buttons();buttonsNative()}catch(e){console.error(e);msg('Controls unlocked; status refresh failed: '+e.message,true)}}else{$('uploadReady').textContent='Native operation in progress; controls will unlock when it ends.'}}
 let detectTimer=null, autoScanAttempted=false, scanJob=null, detectionJob=null, portChangePending=false;

@@ -123,8 +123,62 @@ with sync_playwright() as pw:
     loc('#generate').click()
     wait("!document.getElementById('generate').disabled")
     assert js('mock.reads') == [127] and js("song.tracks.every(t=>t.presetBytes?.length===359)")
+
+    # Keep every bound FM Tone except T01. A changed name or seed isn't a new patch.
+    loc('#keepAllSounds').click()
+    loc('#keepSound0').uncheck()
+    loc('#sourceDetails').evaluate('e=>e.open=true')
+    loc('#keepSequence1').check()
+    held = patch(1), sequence(1)
+    js('mock.seed=0; crypto.getRandomValues=a=>{a[0]=++mock.seed;return a}; void 0')
+    for action in ('applySource', 'generate', 'regenSound0', 'regenBoth0'):
+        if action == 'regenBoth0':
+            js('song.sections.find(s=>s.notes[0].length).notes[0][0].vel=2')
+        prior = sequence(0)
+        js('mock.before=structuredClone(song); void 0')
+        loc('#'+action).click()
+        wait("!document.getElementById('generate').disabled")
+        assert js("song.tracks.every(t=>t.machine==='FM Tone' && t.presetBytes?.length===359)")
+        assert js('ForgeSourceSwitch.differences(mock.before,song)') == [0], action
+        assert js('ForgeSourceSwitch.timbreDifferences(mock.before,song)') == [0], action
+        delta = js("""[mock.before,song].map(s=>ForgeSynth.describePreset(s.tracks[0])[46].value/256)""")
+        assert abs(delta[1]-delta[0]) >= 8, action
+        assert f'A level {delta[0]} → {delta[1]}' in loc('#paletteDetails > div').first.text_content(), action
+        feedback = loc('#sourceFeedback').inner_text()
+        assert '1 patch record changed (T01)' in feedback, (action, feedback)
+        assert '15 kept' in loc('#keepSoundCount').inner_text()
+        if action in ('applySource', 'generate'):
+            assert '15 kept' in feedback, (action, feedback)
+        assert 'Local sounds ready' in loc('#sourceState').inner_text()
+        assert loc('#keepSound1').is_checked() and (patch(1), sequence(1)) == held
+        if action != 'generate':
+            assert (sequence(0) != prior) == (action == 'regenBoth0'), action
+    js('delete crypto.getRandomValues; delete mock.before')
+    loc('#keepSequence1').uncheck()
+    loc('#regenSound1').click()
+    assert 'Sound kept' in loc('#sourceFeedback').inner_text()
+    assert (patch(1), sequence(1)) == held
+    loc('#partSource0').select_option('current')
+    assert '0 eligible' in loc('#keepSoundCount').inner_text()
+    before = patch(0)
+    if loc('#applySource').is_enabled():
+        loc('#applySource').click()
+        wait("!document.getElementById('generate').disabled")
+    assert patch(0) == before
+    loc('#partSource0').select_option('follow')
     loc('#initDetails').evaluate('e=>e.open=true')
     loc('#forgetInit').click()
+    # A selective reroll without defaults must not discard a usable native patch.
+    js("fakeOutput.state='disconnected'")
+    saved = js('JSON.stringify(song)')
+    for action in ('applySource', 'generate'):
+        loc('#'+action).click()
+        wait("!document.getElementById('generate').disabled")
+        assert js('JSON.stringify(song)') == saved
+        assert 'Previous song retained' in loc('#sourceFeedback').inner_text()
+    assert js('mock.reads') == [127] and not js('mock.writes.length')
+    js("fakeOutput.state='connected'")
+    loc('#changeAllSounds').click()
     # Pending genres prepare sounds without overwriting the current song.
     js('mock.reads=[]')
     saved = js('JSON.stringify(song)')
@@ -272,5 +326,5 @@ with sync_playwright() as pw:
     assert not loc('#keepSound7').is_checked()
     assert js('mock.writes.length')==6
     assert not errors, errors
-    print('PASS automatic From Scratch selection, FM Tone cache, reconnect, offline scratch draft and binding, protected source, hybrid T04 to T08, locks, unused T16 and six exact simulated uploads.')
+    print('PASS automatic From Scratch selection, selective FM Tone rerolls, Preserve current, offline retention, reconnect, offline scratch draft and binding, protected source, hybrid T04 to T08, locks, unused T16 and six exact simulated uploads.')
     browser.close()

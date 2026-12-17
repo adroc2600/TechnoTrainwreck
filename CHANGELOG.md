@@ -1,5 +1,12 @@
 # Techno Trainwreck changelog
 
+## 1.3.3 · 17 December 2026
+
+- Fixed unchanged From Scratch sounds on unchecked tracks during Generate and Both. These actions and sound-only rerolls now compare a synthesis control against the previous sound, including FM Tone alternatives.
+- Saved drafts retain their variation through later binding. Selective rerolls keep the previous song if compatible records are missing.
+- The palette shows a changed control with before and after values. The eligible count accounts for Preserve current.
+- Added deterministic patch, lock, saved-song and simulated WebKit regressions. Listening on hardware is pending.
+
 ## 1.3.2 · 16 December 2026
 
 - Fixed native uploads leaving Keyboard Setup at C5 CHRO when the song uses a different key. All six slots now use the resolved root and a measured scale code for Major, Dorian, Phrygian, Mixolydian, Natural minor and Chromatic.

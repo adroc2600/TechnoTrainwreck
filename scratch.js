@@ -129,7 +129,31 @@ function machinesFor(genre,indices){
  const p=profiles[genre];
  return [...new Set(indices.map(i=>B.machines[topology(target(p,i),i)]))];
 }
-function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed,alternative=false){
+// Compare a control that actually shapes this voice. Cutoff alone can be
+// overridden by the sequence. Never get contrast by boosting the output.
+function variationField(i,{engine,params:v,acidVoice}){
+ if(engine===0)return 46; // FM Tone modulator A level
+ if(engine===1)return acidVoice?79:v[38]===0?50:37; // filter decay, noise decay or phase distortion
+ if(engine===2)return i===0?35:i===8?36:v[54]>v[57]?51:44; // sweep, fold, noise base or FM
+ return 37; // Swarmer mix
+}
+function variedValue(id,value,offset){
+ return id===79?clamp(value+offset,14,60):clamp(value+offset,2,126);
+}
+function vary(i,recipe,offset){
+ if(offset===undefined)return recipe;
+ check(Number.isInteger(offset)&&Math.abs(offset)>=10&&Math.abs(offset)<=16,
+  tag(i)+' has an invalid scratch variation.');
+ const id=variationField(i,recipe),v=recipe.params;
+ v[id]=variedValue(id,v[id],offset);
+ // Pair the spectral change with a smaller motion in the same machine.
+ if(recipe.engine===0)v[44]=clamp(v[44]+offset/4,4,100);
+ if(recipe.engine===3)v[34]=clamp(v[34]+offset/4,1,40);
+ if(recipe.engine===2&&i===0)v[34]=clamp(v[34]+offset/6,14,24);
+ recipe.variation=offset;
+ return recipe;
+}
+function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed,alternative=false,variation){
  const p=profiles[song.genre];
  check(p&&Number.isInteger(i)&&i>=0&&i<16,'Unknown synthesis style or role.');
  check(Number.isInteger(soundSeed)&&Number.isFinite(song.complexity)&&song.complexity>=0&&song.complexity<=100,
@@ -195,6 +219,7 @@ function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed,alternativ
   context:{genre:song.genre,bpm:song.bpm,complexity:song.complexity}};
  if(acidVoice)recipe.acidVoice=acidVoice;
  if(alternative)recipe.preferredMachine=B.machines[preferred];
+ vary(i,recipe,variation);
  const described=S.describe({recipe});
  check(described.length===Object.keys(v).length&&described.every(f=>Number.isInteger(f.value)&&f.value>=0&&f.value<=127),
   tag(i)+' has an unsupported synthesis control or value.');
@@ -203,16 +228,27 @@ function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed,alternativ
 const sameControls=(a,b)=>!!a&&Object.keys(a).length===Object.keys(b).length&&
  Object.keys(b).every(k=>Object.hasOwn(a,k)&&a[k]===b[k]);
 function soundName(i,recipe){
- return ('TTW '+tag(i).slice(1)+' '+recipe.variant.toUpperCase()).slice(0,16).trimEnd();
+ const mark=recipe.variation>0?'+':recipe.variation<0?'-':'';
+ return ('TTW '+tag(i).slice(1)+mark+' '+recipe.variant.toUpperCase()).slice(0,16).trimEnd();
 }
-function pickVoice(song,i,previous,alternative=false){
- let seed=song.soundSeed;
- // A small set of valid articulations can quantize to exactly the same
- // patch. Retry just this voice on an explicit sound reroll.
- for(let attempt=0;attempt<64;attempt++){
-  const recipe=designFor(song,i,alternative?'FM Tone':null,seed,alternative);
-  if(previous?.recipe?.engine!==recipe.engine||!sameControls(previous.recipe.params,recipe.params))return recipe;
-  seed=(seed+0x9e3779b1)>>>0;
+function pickVoice(song,i,previous){
+ const base=designFor(song,i);
+ if(!previous||previous.unused)return base;
+ const bytes=previous.presetBytes,engine=bytes?.[244]??previous.recipe?.engine;
+ // Plan against the actual previous machine even when this is a draft.
+ // Keep the decision in the recipe so late binding uses the same variation.
+ const target=engine===0&&base.engine!==0?designFor(song,i,'FM Tone',song.soundSeed,true):base;
+ if(engine!==target.engine)return base;
+ const id=variationField(i,target),pos=28+2*id,value=target.params[id];
+ const old=bytes?bytes[pos]+bytes[pos+1]/256:previous.recipe.params[id];
+ if(old===undefined)return base;
+ const r=stream(song.soundSeed^0x7b14a193,i);
+ // Allow a return to the original contour, without forcing every second
+ // reroll back to it. The contrast floor is in coarse steps, not dB.
+ if(Math.abs(value-old)>=8&&(!previous.recipe?.variation||r()<.35))return base;
+ const delta=(r()<.5?-1:1)*(10+Math.floor(r()*7));
+ for(const offset of [delta,-delta,16,-16]){
+  if(Math.abs(variedValue(id,value,offset)-old)>=8)return vary(i,base,offset);
  }
  throw Error(tag(i)+' could not find a distinct sound within its design limits.');
 }
@@ -244,7 +280,7 @@ function validateTrack(t,i){
   check(draft?.context&&Object.hasOwn(profiles,draft.context.genre)&&Number.isInteger(draft.soundSeed),
    tag(i)+' is missing its original scratch design.');
   const alternative=draft.preferredMachine!=null;
-  const expected=designFor(draft.context,i,alternative?'FM Tone':null,draft.soundSeed,alternative);
+  const expected=designFor(draft.context,i,alternative?'FM Tone':null,draft.soundSeed,alternative,draft.variation);
   check(t.machine===B.machines[expected.engine]&&draft.engine===expected.engine&&draft.preferredMachine===expected.preferredMachine&&
    sameControls(draft.params,expected.params)&&sameControls(draft.setup,expected.setup)&&
    t.presetName===soundName(i,expected),tag(i)+' has an invalid or modified scratch recipe. Regenerate this sound.');
@@ -276,7 +312,7 @@ function setVoice(t,i,recipe){
    noise:recipe.engine===1&&recipe.params[51]>0&&recipe.params[38]===0};
   for(const [cc,id] of [[16,74],[17,75],[81,104],[30,93],[31,94]])t.cc[cc]=recipe.params[id];
 }
-function bindDraft(song,initializers,version,required,allowTone=false,previous){
+function bindDraft(song,initializers,version,required,allowTone=false){
  B.validateInitializers(initializers,version,[]);
  for(const [i,t] of song.tracks.entries()){
   const current=t.soundOrigin?.kind==='current',origin=current?t.soundOrigin.previous:t.soundOrigin;
@@ -285,7 +321,7 @@ function bindDraft(song,initializers,version,required,allowTone=false,previous){
   // Only fresh scratch sounds may change design. Keep imported and
   // retained sounds, note rows and voice allocations independent.
   if(allowTone&&!current&&!t.keptSound&&!initializers.records[t.machine]&&initializers.records['FM Tone']){
-   setVoice(t,i,pickVoice({...t.recipe.context,soundSeed:t.recipe.soundSeed},i,previous?.[i],true));
+   setVoice(t,i,designFor(t.recipe.context,i,'FM Tone',t.recipe.soundSeed,true,t.recipe.variation));
    if(i===8&&song.rumbleDesign)song.rumbleDesign={...tail(song),trackLevel:song.rumbleDesign.trackLevel};
   }
   const draft=t.recipe;
@@ -302,10 +338,10 @@ function bindDraft(song,initializers,version,required,allowTone=false,previous){
  }
  return song;
 }
-function materialize(song,initializers,version=initializers?.version,required=song.tracks.map((_,i)=>i),allowTone=false,previous){
+function materialize(song,initializers,version=initializers?.version,required=song.tracks.map((_,i)=>i),allowTone=false){
  check(song?.trackLayout===F.layoutId&&song.tracks.length===16,'Invalid scratch song layout.');
  check(Array.isArray(required)&&required.every(i=>Number.isInteger(i)&&i>=0&&i<16),'Unknown scratch track.');
- return bindDraft(structuredClone(song),initializers,version,required,allowTone,previous);
+ return bindDraft(structuredClone(song),initializers,version,required,allowTone);
 }
 function tail(song){
  const rp=D.rumbleProfiles[song.genre],track=song.tracks[8],v=track.recipe.params;
@@ -362,7 +398,7 @@ function create(source,opts={}){
   t.mod=0;
  });
  compose(song,opts.allowArp!==false);
- return initializers==null?song:bindDraft(song,initializers,version,required,opts.allowTone,opts.previous);
+ return initializers==null?song:bindDraft(song,initializers,version,required,opts.allowTone);
 }
 root.Scratch={create,designFor,materialize,validateTrack,machinesFor,tail};
 if(typeof module!=='undefined')module.exports=root.Scratch;

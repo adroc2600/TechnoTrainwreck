@@ -477,7 +477,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
  ];
  const chapters=chosen.map(n=>`<section class="chapter" id="chapter-${n}"><a href="#contents" class="up">Contents ↑</a><span class="kicker">Chapter ${String(n).padStart(2,'0')}</span><h2>${titles[n-1]}</h2>${build[n-1]()}</section>`).join('');
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(title)} · ${format(depth)}</title><style>${css}${Fig.css}</style></head>
- <body><main><header><div class="kicker">Techno Trainwreck · 1.3.2 &nbsp; / &nbsp; Digitone II</div><h1>${e(title)}</h1><p>${format(depth)}</p>
+ <body><main><header><div class="kicker">Techno Trainwreck · 1.3.3 &nbsp; / &nbsp; Digitone II</div><h1>${e(title)}</h1><p>${format(depth)}</p>
  <div class="facts">${[song.bpm+' BPM',song.root+' '+(song.harmonyScale?.name||'tonal center'),song.bars+' bars',song.complexity+'% motion','Seed '+song.seed,active.length+' active tracks'].map(x=>`<b>${e(x)}</b>`).join('')}</div>
  <p>${e(status)}</p></header><nav id="contents"><h2>Contents</h2>
  <div class="toc">${chosen.map(n=>`<a href="#chapter-${n}"><b>${String(n).padStart(2,'0')}</b> ${titles[n-1]}</a>`).join('')}</div>

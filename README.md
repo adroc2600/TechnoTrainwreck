@@ -1,8 +1,14 @@
-# Techno Trainwreck 1.3.2
+# Techno Trainwreck 1.3.3
 
 **Every disaster is a learning opportunity.**
 
 Extract **TechnoTrainWreck.zip** with its complete folder structure. Keep the **Resources** folder beside the scripts. Open **index.html** in desktop Chrome or Edge. You can generate and study a draft offline. Leave automatic upload off while exploring. Native sounds need a compatible source and device operations require your consent. See [the hardware warning](#important-hardware-warning) before connecting.
+
+## New in 1.3.3
+
+**From Scratch changes the unlocked sounds.** To audition a new bass on the same phrase, select **Keep all**, uncheck **T08**, then choose **Apply unlocked sounds**. The other 15 sound records stay intact. If the row says **Preserve current**, switch it to **Follow global**. The row buttons **Sound** and **Both** affect just that row. **Generate new song** also rewrites unlocked sequences.
+
+Expand **Current sound palette / changed tracks** to see which tracks changed. When rerolling a native scratch sound on the same machine, the palette shows a changed control and its previous and new values in coarse steps. A + or − after the track number in a patch name marks a higher or lower setting of a synthesis control relative to that recipe's starting point. The sign says nothing about loudness. Leave automatic upload off to review changes locally. A physical listening check requires a separate upload.
 
 ## New in 1.3.2
 
@@ -49,7 +55,7 @@ Track speed changes the duration of each local step. The musical scale determine
 
 1. The app checks its browser cache for matching sound records. If needed, it reads patterns on a supported Digitone II, starting at H16 and skipping the six upload destinations. Discovery never writes or resets the device. Keep automatic uploads off for a read-only session.
 2. Each sound starts from a separate copy of a compatible record. The app prefers the requested machine when available. It stops searching as soon as it has the required records or a usable FM Tone baseline. If FM Drum, Wavetone or Swarmer is missing, a separate FM Tone design handles that part. Expect a different timbre, especially on kicks, hats and Acid T08. The per-track recipe identifies the preferred and actual machine.
-3. Without usable records the song stays a draft and upload is blocked. Reconnecting can complete a pending scratch draft while retaining its notes and mixer. A single-row change leaves an existing ready patch in place if no compatible replacement is available. A locked sound cannot switch machines automatically.
+3. Without usable records the song stays a draft and upload is blocked. Reconnecting can complete a pending scratch draft while retaining its notes and mixer. A selective change, including Generate with some sounds kept, leaves the previous song in place if a ready sound would lose its native record. A locked sound cannot switch machines automatically.
 4. **Advanced · sound cache and import** is optional. Use it to supply an existing known initialization dump, bind a draft or forget cached records. Bound songs keep their own sound data.
 
 Automatic discovery checks for unnamed, empty patterns with independent kits, 16 audio tracks, numbered default names and matching shared controls. Each accepted machine needs at least two tracks with identical records apart from the name. These checks can reject inconsistent edits, but an edited kit copied with matching names and settings can still look initialized. They cannot certify factory provenance. Use **Forget defaults** if the source is in doubt. Read-back and listening on physical hardware remain unverified for 1.3.1.
@@ -160,7 +166,7 @@ Library selection now searches a wider set of role-appropriate candidates, prefe
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.3.2 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.3.3 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -349,7 +355,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.3.2>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.3.3>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
@@ -469,6 +475,7 @@ node key-clock-test.js
 node keyboard-test.js
 node initializer-test.js
 node automatic-scratch-test.js --matrix
+node scratch-reroll-test.js
 node sequencing-guide-test.js
 node arp-track-test.js
 node report-test.js
