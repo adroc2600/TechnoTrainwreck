@@ -78,18 +78,21 @@ function create(storage){
   if(!needed.length)return false;
   return missing(remember(candidate),needed).length<needed.length;
  }
- async function discover({identity,version=layout(identity),required=B.machines,read,exclude=[],onProgress,force=false}){
+ async function discover({identity,version=layout(identity),required=B.machines,read,exclude=[],onProgress,force=false,allowTone=false}){
   const requested=missing(null,required);
   let reads=0;
+  // Scratch can redesign unavailable voices on a real FM Tone record.
+  // Keep reporting missing preferred machines to strict callers.
+  const toneReady=()=>allowTone&&!!sets.get(version)?.records['FM Tone'];
   const result=reason=>{
    const set=get(version),needed=missing(set,requested);
    const detail=reason||'No matching initialized records appeared on distinct tracks in the checked empty patterns.';
-   return {set,missing:needed,reads,reason:needed.length?'Missing layout v'+version+' defaults for '+needed.join(', ')+'. '+detail:''};
+   return {set,missing:needed,reads,reason:needed.length&&!toneReady()?'Missing layout v'+version+' defaults for '+needed.join(', ')+'. '+detail:''};
   };
   if(!requested.length)return result();
   if(![2,3].includes(version)||identity&&layout(identity)!==version)
    throw Error('Unsupported Digitone II firmware or incompatible scratch layout.');
-  if(!missing(sets.get(version),requested).length)return result();
+  if(toneReady()||!missing(sets.get(version),requested).length)return result();
   if(!identity||typeof read!=='function')return result('Connect a supported Digitone II for automatic read-only discovery.');
   if(loading)throw Error('Machine initialization is already running.');
   const omit=new Set(exclude),checked=seen(version);
@@ -101,7 +104,7 @@ function create(storage){
    for(let slot=127;slot>=0;slot--){
     if(omit.has(slot)||omit.has(N.bank(slot))||checked.has(slot))continue;
     const outstanding=missing(sets.get(version),requested);
-    if(!outstanding.length)break;
+    if(toneReady()||!outstanding.length)break;
     if(onProgress?.(slot,outstanding)===false)return result('Discovery stopped.');
     reads++;
     const r=await read(slot);

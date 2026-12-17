@@ -1,8 +1,12 @@
-# Techno Trainwreck 1.3.0
+# Techno Trainwreck 1.3.1
 
 **Every disaster is a learning opportunity.**
 
 Extract **TechnoTrainWreck.zip** with its complete folder structure. Keep the **Resources** folder beside the scripts. Open **index.html** in desktop Chrome or Edge. You can generate and study a draft offline. Leave automatic upload off while exploring. Native sounds need a compatible source and device operations require your consent. See [the hardware warning](#important-hardware-warning) before connecting.
+
+## New in 1.3.1
+
+Selecting **From Scratch** starts sound preparation immediately. One ordinary blank pattern with matching FM Tone records is enough to build all 16 voices. You can skip manual machine setup. The sound panel and guide identify which parts use FM Tone alternatives.
 
 ## New in 1.3.0
 
@@ -29,13 +33,14 @@ Track speed changes the duration of each local step. The musical scale determine
 
 **Preset Library** remains the default. Choose Preserve original sound, Subtle genre edits or Genre redesign under **Imported sounds**. Redesign in the standard library workflow uses the existing native-seeded designer. Specific saved sounds always keep their synthesis machine. The sound-only buttons leave the current notes in place, except when explicitly clearing an unused track.
 
-**From Scratch** works without an installed preset library. Select it globally or on a Hybrid row, then click **Generate new song**. Leave automatic upload off to keep this session read-only. You can also request a new sound on one unlocked row with **Sound** or **Both**.
+**From Scratch** works without an installed preset library. Select it to change unlocked sounds while keeping the current notes. If you also changed the genre, select **Generate new song** to compose in that genre. Hybrid rows prepare available sounds on selection and wait for **Sound**, **Both** or **Generate** before changing the song.
 
-1. The app checks its local cache for the required FM Tone, FM Drum, Wavetone or Swarmer records. Each new patch starts from an independent copy for its machine and firmware layout. Locked sounds retain their own records.
-2. When connected to a supported Digitone II, it can search automatically for missing records by reading patterns outside the six destination slots. Discovery never writes a pattern, selects a machine or resets the device. No separate Read action is required.
-3. Check **Automatic machine initialization** for availability. If a new song lacks required records, it stays a draft and upload is blocked. A single-row change keeps the existing ready sound if its replacement is unavailable. For example, a project containing only blank FM Tone patterns cannot supply a Wavetone record. No factory template set is bundled. An existing known initialization dump can be imported here. **Bind current draft** uses available records without composing again. **Forget defaults** removes the cache. Bound songs retain their own private sound data.
+1. The app checks its browser cache for matching sound records. If needed, it reads patterns on a supported Digitone II, starting at H16 and skipping the six upload destinations. Discovery never writes or resets the device. Keep automatic uploads off for a read-only session.
+2. Each sound starts from a separate copy of a compatible record. The app prefers the requested machine when available. It stops searching as soon as it has the required records or a usable FM Tone baseline. If FM Drum, Wavetone or Swarmer is missing, a separate FM Tone design handles that part. Expect a different timbre, especially on kicks, hats and Acid T08. The per-track recipe identifies the preferred and actual machine.
+3. Without usable records the song stays a draft and upload is blocked. Reconnecting can complete a pending scratch draft while retaining its notes and mixer. A single-row change leaves an existing ready patch in place if no compatible replacement is available. A locked sound cannot switch machines automatically.
+4. **Advanced · sound cache and import** is optional. Use it to supply an existing known initialization dump, bind a draft or forget cached records. Bound songs keep their own sound data.
 
-Automatic discovery checks for unnamed, empty patterns with independent kits, 16 audio tracks, numbered default names and matching shared controls. Each accepted machine needs at least two tracks with identical records apart from the name. These checks can reject inconsistent edits, but an edited kit copied with matching names and settings can still look initialized. They cannot certify factory provenance. Use **Forget defaults** if the source is in doubt. Read-back and listening on physical hardware remain unverified for 1.3.0.
+Automatic discovery checks for unnamed, empty patterns with independent kits, 16 audio tracks, numbered default names and matching shared controls. Each accepted machine needs at least two tracks with identical records apart from the name. These checks can reject inconsistent edits, but an edited kit copied with matching names and settings can still look initialized. They cannot certify factory provenance. Use **Forget defaults** if the source is in doubt. Read-back and listening on physical hardware remain unverified for 1.3.1.
 
 **Saved DN2 Pattern** can recall the existing ordered genre kit with its levels and mapped returns. This option starts checked for whole-kit recall. Turn it off for sound-only imports. Use **Read source only** or **Import pattern .syx** for individual transfers. Recapture after changing device projects, even if the slot name is the same. Presets, song JSON, dumps, backups and reports may contain private material.
 
@@ -143,7 +148,7 @@ Library selection now searches a wider set of role-appropriate candidates, prefe
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.3.0 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.3.1 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -181,7 +186,7 @@ In Sound generation & automatic machines, check **Keep sounds on these tracks** 
 
 ## 1.0.1 — Acid Techno correction
 
-Generated Acid Techno now requires a compatible Wavetone sound template for T08 (unless manually overridden). The engine explicitly programs a single primary saw or square target, LP4, centered pitch/offset, no secondary oscillator/noise/interaction, short filter envelope, mono legato and legato-only portamento, with accent cutoff locks and short/overlapping notes. No inherited arp or performance modulation. Existing and captured sound modes remain unmodified. Missing Wavetone coverage is reported instead of pretending a generic FM patch is a 303. Raw values are community-derived device codes, not calibrated times or an authentic 303 circuit model. Hardware audition and live USB verification are still required. See GENRE-RESEARCH.md.
+In the native-seeded library designer, Acid Techno requires a compatible Wavetone sound template for T08 unless manually overridden. From Scratch in 1.3.1 also supports a labeled FM Tone alternative when Wavetone is unavailable. The engine explicitly programs a single primary saw or square target, LP4, centered pitch/offset, no secondary oscillator/noise/interaction, short filter envelope, mono legato and legato-only portamento, with accent cutoff locks and short/overlapping notes. No inherited arp or performance modulation. Existing and captured sound modes remain unmodified. Missing Wavetone coverage is reported instead of pretending a generic FM patch is a 303. Raw values are community-derived device codes, not calibrated times or an authentic 303 circuit model. Hardware audition and live USB verification are still required. See GENRE-RESEARCH.md.
 
 ## What is Techno Trainwreck?
 
@@ -332,7 +337,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.3.0>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.3.1>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
@@ -434,7 +439,7 @@ The app is built with HTML, CSS and JavaScript and runs directly from files or a
 | `index.html`, `app.js` | Main interface and application behavior |
 | `engine.js`, `composition.js`, `voicing.js` | Pattern generation, musical arrangement and voicing |
 | `techno-design.js`, `synth.js`, `library.js` | Sound design and compatible preset assignment |
-| `initializer.js`, `scratch.js`, `source-engine.js` | Read-only discovery, machine-specific recipes and independent track sources |
+| `initializer.js`, `scratch.js`, `Resources/fm-alternatives.js`, `source-engine.js` | Read-only discovery, machine-specific recipes and independent track sources |
 | `mix-design.js`, `sidechain-ui.js` | Mixer and compression controls |
 | `native.js`, `native-ui.js` | Experimental native encoding, scanning and transfers |
 | `Resources/`, `style-rules.js` | Offline study records, production profiles, generation and validation |
@@ -448,6 +453,7 @@ Developers can use Node.js to run the regression tests in a source checkout. The
 node rhythm-test.js
 node key-clock-test.js
 node initializer-test.js
+node automatic-scratch-test.js --matrix
 node sequencing-guide-test.js
 node arp-track-test.js
 node report-test.js

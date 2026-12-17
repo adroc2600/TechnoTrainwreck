@@ -61,13 +61,14 @@ function mount({changed,apply}){
    row.input.hidden=row.track.hidden=!read;row.edit.hidden=!editable;
   }
   amount.disabled=!imported;
+  el('initState').hidden=!scratch;
   el('ownSounds').hidden=!saved&&c.mode!=='pattern';
   return {saved,scratch};
  }
  function modeChanged(){
   amount.value=global.value==='designed'?'redesign':'preserve';
   if(global.value==='hybrid')el('sourceDetails').open=true;
-  if(global.value==='scratch')el('initDetails').open=true;
+  el('initDetails').open=false;
   refresh();
  }
  function resetRows(c){
@@ -89,11 +90,11 @@ function mount({changed,apply}){
   if(modes[global.value]==='library')global.value=amount.value==='preserve'?'library':'designed';
   refresh();apply('Sound',all);
  };
- function pending(){refresh();changed();}
+ function pending(){const {scratch}=refresh();changed(undefined,scratch);}
  base.onchange=el('useKitMix').onchange=pending;
  el('sourceRows').onchange=e=>{
   if(e.target.type==='checkbox')return;
-  refresh();changed(Number(e.target.id.match(/\d+$/)[0]));
+  refresh();changed(Number(e.target.id.match(/\d+$/)[0]),e.target.id.startsWith('partSource')&&e.target.value==='scratch');
  };
  el('followAll').onclick=()=>{for(const [i,{kind,edit,input,track}] of rows.entries()){
   kind.value=edit.value='follow';input.value='';track.value=i+1;

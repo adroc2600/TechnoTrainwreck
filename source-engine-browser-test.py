@@ -22,8 +22,9 @@ mock.pattern = function(slot,saved=false){
   const o=89148+359*i;
   v.setUint32(o,0xbeefbace);v.setUint32(o+4,3);v.setUint32(o+355,0xbacef00c);
   p.set(new TextEncoder().encode((saved?'SOURCE ':'PRESET ')+(i+1)),o+12);
-  p[o+244]=saved&&i===3?1:i%4;
-  p[o+94]=32+i%4;
+  p[o+244]=saved&&i===3?1:mock.toneOnly&&!saved?0:i%4;
+  p[o+94]=32+p[o+244];
+  if(mock.edited&&!saved)p[o+245]=1;
   v.setUint16(89088+28+i*2,80-i,true);p.set([0,129,0],99353+i*5);
   if(saved){p[o+80]=slot;p[o+70]=13+i;}
  }
@@ -69,8 +70,6 @@ def inline(match):
     code = (ROOT/name).read_text()
     if name == 'native.js':
         code += DEVICE  # Exercise the production Device.write and exact read-back check.
-    if name == 'native-ui.js':
-        code = "document.getElementById('soundSource').value='scratch';\n" + code
     return '<script>' + code.replace('</script>', '<\\/script>') + '</script>'
 
 
@@ -80,7 +79,8 @@ with sync_playwright() as pw:
     page = browser.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.on('dialog', lambda dialog: dialog.accept())
+    dialogs = []
+    page.on('dialog', lambda dialog: (dialogs.append(dialog.message), dialog.accept()))
     page.route('**/*', lambda route: route.abort())
     page.set_content('<script>'+BOOT+'</script>'+html, wait_until='load')
     loc = page.locator
@@ -102,11 +102,46 @@ with sync_playwright() as pw:
     def sequence(i):
         return js('i=>JSON.stringify(song.sections.map(s=>[s.tracks.includes(i),s.notes[i]]))', i)
 
+    # A fresh cache and a plain FM Tone pattern are enough. No manual
+    # initialization, import, Generate, confirmation or hardware write.
+    assert js('!mock.reads.length && !mock.writes.length')
+    assert loc('#soundSource').input_value() == 'designed'
+    js('mock.toneOnly=true')
+    initial = js('JSON.stringify([song.seed,song.sections.map(s=>s.notes)])')
+    loc('#soundSource').select_option('scratch')
+    wait("!document.getElementById('generate').disabled")
+    assert js('mock.reads') == [127], (errors, loc('#sourceFeedback').inner_text())
+    assert js("song.soundSource==='scratch' && song.tracks.every(t=>t.machine==='FM Tone' && t.presetBytes?.length===359 && t.soundOrigin.automatic)"), loc('#sourceFeedback').inner_text()
+    assert js('JSON.stringify([song.seed,song.sections.map(s=>s.notes)])') == initial
+    assert 'FM Tone alternatives' in loc('#initState').inner_text()
+    assert not loc('#initDetails').evaluate('e=>e.open')
+    assert not dialogs and not js('mock.writes.length')
+    saved = js('JSON.stringify(song)')
+    loc('#file').set_input_files({'name':'scratch.json','mimeType':'application/json','buffer':saved.encode()})
+    wait("!document.getElementById('file').files.length")
+    assert loc('#status').inner_text()=='Song loaded.',loc('#status').inner_text()
+    assert js('JSON.stringify(song)') == saved
+    loc('#generate').click()
+    wait("!document.getElementById('generate').disabled")
+    assert js('mock.reads') == [127] and js("song.tracks.every(t=>t.presetBytes?.length===359)")
+    loc('#initDetails').evaluate('e=>e.open=true')
+    loc('#forgetInit').click()
+    # Pending genres prepare sounds without overwriting the current song.
+    js('mock.reads=[]')
+    saved = js('JSON.stringify(song)')
+    loc('#genre').select_option('Detroit' if js('song.genre') != 'Detroit' else 'Acid Techno')
+    loc('#soundSource').select_option('scratch')
+    wait("!document.getElementById('generate').disabled")
+    assert js('mock.reads') == [127] and js('JSON.stringify(song)') == saved
+    assert not dialogs and not js('mock.writes.length')
+    loc('#initDetails').evaluate('e=>e.open=true')
+    loc('#forgetInit').click()
+    loc('#genre').select_option(js('song.genre'))
+    js("mock.reads=[]; fakeOutput.state='disconnected'")
     loc('#soundSource').select_option('scratch')
     loc('#genre').select_option('Acid Techno')
     loc('#rootNote').select_option('F♯')
     loc('#musicalScale').select_option('Phrygian dominant')
-    js("fakeOutput.state='disconnected'")
     loc('#generate').click()
     assert js("song.soundSource==='scratch' && song.tracks.every(t=>t.recipe&&!t.presetBytes)")
     assert not js("window.ForgePersonalLibrary?.length||mock.reads.length||mock.writes.length")
@@ -116,6 +151,30 @@ with sync_playwright() as pw:
     assert 'blocked' in loc('#operationStatus').inner_text().lower()
     draft = js("JSON.stringify([song.seed,song.sections.map(s=>s.notes),song.tracks.map(t=>t.recipe)])")
     file = {'name':'draft.json','mimeType':'application/json','buffer':js('JSON.stringify(song)').encode()}
+    # Reconnecting must complete the existing draft without composing again.
+    notes = js('JSON.stringify([song.seed,song.sections.map(s=>s.notes),song.mixLevels])')
+    loc('#connect').click()
+    wait("!document.getElementById('generate').disabled")
+    assert js('mock.reads') == [127] and not dialogs and not js('mock.writes.length')
+    assert js("song.tracks.every(t=>t.presetBytes?.length===359 && t.machine==='FM Tone')")
+    assert js('JSON.stringify([song.seed,song.sections.map(s=>s.notes),song.mixLevels])') == notes
+    loc('#initDetails').evaluate('e=>e.open=true')
+    loc('#forgetInit').click()
+    # If all candidates are edited, keep the current sound on a row request.
+    # Do not repeat the scan on Generate or accept another machine by ID.
+    js('mock.reads=[];mock.edited=true')
+    loc('#sourceDetails').evaluate('e=>e.open=true')
+    ready = js('JSON.stringify(song)')
+    loc('#regenSound7').click()
+    wait("!document.getElementById('generate').disabled")
+    assert js('mock.reads') == list(range(127,5,-1))
+    assert js('JSON.stringify(song)') == ready
+    assert 'Missing layout' in loc('#sourceFeedback').inner_text()
+    loc('#generate').click()
+    wait("!document.getElementById('generate').disabled")
+    assert js('mock.reads.length===122 && song.tracks.every(t=>!t.presetBytes)')
+    assert loc('#uploadPalette').is_disabled() and not dialogs and not js('mock.writes.length')
+    js('mock.reads=[];mock.toneOnly=false;mock.edited=false')
     loc('#file').set_input_files(file)
     wait("!document.getElementById('file').files.length")
     assert loc('#status').inner_text()=='Song loaded.',loc('#status').inner_text()
@@ -147,6 +206,15 @@ with sync_playwright() as pw:
 
     loc('#soundSource').select_option('hybrid')
     loc('#sourceDetails').evaluate('e=>e.open=true')
+    # Preparing a single row must not apply it or touch the other sounds.
+    loc('#initDetails').evaluate('e=>e.open=true')
+    loc('#forgetInit').click()
+    unchanged = js('JSON.stringify(song)')
+    loc('#partSource7').select_option('scratch')
+    wait("!document.getElementById('generate').disabled")
+    assert js('mock.reads') == [127] and js('JSON.stringify(song)') == unchanged
+    assert not js('mock.writes.length')
+    js('mock.reads=[]')
     loc('#partSource7').select_option('pattern')
     import_pattern('kit', 126)
     loc('#partSlot7').fill('H15')
@@ -219,5 +287,5 @@ with sync_playwright() as pw:
     assert not loc('#keepSound7').is_checked()
     assert js('mock.writes.length')==6
     assert not errors, errors
-    print('PASS offline scratch draft and binding, protected source, hybrid T04 to T08, locks, unused T16 and six exact simulated uploads.')
+    print('PASS automatic From Scratch selection, FM Tone cache, reconnect, offline scratch draft and binding, protected source, hybrid T04 to T08, locks, unused T16 and six exact simulated uploads.')
     browser.close()

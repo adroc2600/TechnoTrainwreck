@@ -7,6 +7,7 @@ const F=root.Forge||require('./engine'),B=root.ForgeLibrary||require('./library'
 const S=root.ForgeSynth||require('./synth'),C=root.ForgeComposition||require('./composition');
 const H=root.ForgeHarmony||require('./harmony'),D=root.ForgeTechnoDesign||require('./techno-design');
 const Styles=root.StyleRules||require('./style-rules');
+const FM=root.FMAlternatives||require('./Resources/fm-alternatives');
 const {profiles}=root.SynthesisRules||require('./Resources/synthesis');
 const check=(v,msg)=>{if(!v)throw Error(msg);};
 const tag=i=>'T'+String(i+1).padStart(2,'0');
@@ -124,7 +125,11 @@ function acid(v,r,song){
  return {variant,why,acidVoice:{wave:wave===80?'Saw target':'Square target',filter:'Lowpass 4',playMode:'MONO LEGATO',
   portamento:'ON / LEGATO ONLY / GLIDE / CONSTANT TIME',glideRaw:glide,velocity:'LIN',arp:'OFF',why}};
 }
-function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed){
+function machinesFor(genre,indices){
+ const p=profiles[genre];
+ return [...new Set(indices.map(i=>B.machines[topology(target(p,i),i)]))];
+}
+function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed,alternative=false){
  const p=profiles[song.genre];
  check(p&&Number.isInteger(i)&&i>=0&&i<16,'Unknown synthesis style or role.');
  check(Number.isInteger(soundSeed)&&Number.isFinite(song.complexity)&&song.complexity>=0&&song.complexity<=100,
@@ -178,6 +183,10 @@ function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed){
   if(kind==='acid'&&engine===1)({variant,why,acidVoice}=acid(v,r,song));
  }
  if(engine!==preferred)variant='Adapted '+B.machines[engine];
+ if(alternative){
+  check(engine===0&&preferred!==0,tag(i)+' has an invalid FM Tone alternative.');
+  ({variant,why,acidVoice}=FM.apply(v,{kind,i,p,feel,accent,depth,trim,song}));
+ }
  // Same LP4 machine and mono/poly play-mode byte mappings as the existing
  // native voice editor. Leave unknown setup and performance data intact.
  const setup={245:1,246:2,324:low?2:0,331:0};
@@ -185,6 +194,7 @@ function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed){
  const recipe={engine,params:v,variant,setup,why,soundSeed,
   context:{genre:song.genre,bpm:song.bpm,complexity:song.complexity}};
  if(acidVoice)recipe.acidVoice=acidVoice;
+ if(alternative)recipe.preferredMachine=B.machines[preferred];
  const described=S.describe({recipe});
  check(described.length===Object.keys(v).length&&described.every(f=>Number.isInteger(f.value)&&f.value>=0&&f.value<=127),
   tag(i)+' has an unsupported synthesis control or value.');
@@ -195,12 +205,12 @@ const sameControls=(a,b)=>!!a&&Object.keys(a).length===Object.keys(b).length&&
 function soundName(i,recipe){
  return ('TTW '+tag(i).slice(1)+' '+recipe.variant.toUpperCase()).slice(0,16).trimEnd();
 }
-function pickVoice(song,i,previous){
+function pickVoice(song,i,previous,alternative=false){
  let seed=song.soundSeed;
  // A small set of valid articulations can quantize to exactly the same
  // patch. Retry just this voice on an explicit sound reroll.
  for(let attempt=0;attempt<64;attempt++){
-  const recipe=designFor(song,i,null,seed);
+  const recipe=designFor(song,i,alternative?'FM Tone':null,seed,alternative);
   if(previous?.recipe?.engine!==recipe.engine||!sameControls(previous.recipe.params,recipe.params))return recipe;
   seed=(seed+0x9e3779b1)>>>0;
  }
@@ -233,8 +243,9 @@ function validateTrack(t,i){
   const draft=t.recipe;
   check(draft?.context&&Object.hasOwn(profiles,draft.context.genre)&&Number.isInteger(draft.soundSeed),
    tag(i)+' is missing its original scratch design.');
-  const expected=designFor(draft.context,i,null,draft.soundSeed);
-  check(t.machine===B.machines[expected.engine]&&draft.engine===expected.engine&&
+  const alternative=draft.preferredMachine!=null;
+  const expected=designFor(draft.context,i,alternative?'FM Tone':null,draft.soundSeed,alternative);
+  check(t.machine===B.machines[expected.engine]&&draft.engine===expected.engine&&draft.preferredMachine===expected.preferredMachine&&
    sameControls(draft.params,expected.params)&&sameControls(draft.setup,expected.setup)&&
    t.presetName===soundName(i,expected),tag(i)+' has an invalid or modified scratch recipe. Regenerate this sound.');
   const origin=t.soundOrigin?.kind==='current'?t.soundOrigin.previous:t.soundOrigin;
@@ -253,14 +264,32 @@ function validateTrack(t,i){
   }
   return true;
 }
-function bindDraft(song,initializers,version,required){
+function setVoice(t,i,recipe){
+  t.machine=B.machines[recipe.engine];t.recipe=recipe;
+  t.soundVariant=recipe.variant;t.patchIntent=recipe.why;
+  t.presetName=soundName(i,recipe);
+  t.soundOrigin={kind:'scratch',amount:'redesign',initialized:false,originalBytes:null,originalName:null,
+   originalMachine:t.machine,slot:null,sourceTrack:null,reason:recipe.preferredMachine?
+    'FM Tone alternative for '+recipe.preferredMachine+'. '+recipe.why:recipe.why+' '+profiles[recipe.context.genre].goal};
+  if(recipe.acidVoice)t.acidVoice=recipe.acidVoice;
+  if(i!==0&&i!==8)t.melodicDesign={role:t.name,machine:t.machine,why:recipe.why,filterLock:true,
+   noise:recipe.engine===1&&recipe.params[51]>0&&recipe.params[38]===0};
+  for(const [cc,id] of [[16,74],[17,75],[81,104],[30,93],[31,94]])t.cc[cc]=recipe.params[id];
+}
+function bindDraft(song,initializers,version,required,allowTone=false,previous){
  B.validateInitializers(initializers,version,[]);
  for(const [i,t] of song.tracks.entries()){
   const current=t.soundOrigin?.kind==='current',origin=current?t.soundOrigin.previous:t.soundOrigin;
   if(t.unused||t.presetBytes||origin?.kind!=='scratch'||!required.includes(i))continue;
   validateTrack(t,i);
+  // Only fresh scratch sounds may change design. Keep imported and
+  // retained sounds, note rows and voice allocations independent.
+  if(allowTone&&!current&&!t.keptSound&&!initializers.records[t.machine]&&initializers.records['FM Tone']){
+   setVoice(t,i,pickVoice({...t.recipe.context,soundSeed:t.recipe.soundSeed},i,previous?.[i],true));
+   if(i===8&&song.rumbleDesign)song.rumbleDesign={...tail(song),trackLevel:song.rumbleDesign.trackLevel};
+  }
   const draft=t.recipe;
-  bind(t,i,initializers,version,origin);
+  bind(t,i,initializers,version,current?origin:t.soundOrigin);
   if(i===12&&draft.arpSeed!=null&&song.arpInputTrack===12){
    check(Number.isInteger(draft.arpSeed),tag(i)+' has an invalid arp seed.');
    // Reuse the existing T13 encoder and its held-input check. Other voices,
@@ -273,18 +302,18 @@ function bindDraft(song,initializers,version,required){
  }
  return song;
 }
-function materialize(song,initializers,version=initializers?.version,required=song.tracks.map((_,i)=>i)){
+function materialize(song,initializers,version=initializers?.version,required=song.tracks.map((_,i)=>i),allowTone=false,previous){
  check(song?.trackLayout===F.layoutId&&song.tracks.length===16,'Invalid scratch song layout.');
  check(Array.isArray(required)&&required.every(i=>Number.isInteger(i)&&i>=0&&i<16),'Unknown scratch track.');
- return bindDraft(structuredClone(song),initializers,version,required);
+ return bindDraft(structuredClone(song),initializers,version,required,allowTone,previous);
 }
 function tail(song){
  const rp=D.rumbleProfiles[song.genre],track=song.tracks[8],v=track.recipe.params;
  return {kind:'native reverb-fed rumble',why:track.soundOrigin.reason,onset:1,gate:rp.gate,
   wetSend:v[94],delaySend:v[93],delayTime:rp.delayTime,feedback:rp.feedback,delayHP:rp.delayHP,
   delayLP:rp.delayLP,delayVolume:100,sharedReturn:true,duckWetFX:false,ampVolume:v[96],
-  trackLevel:rp.level,sourcePitch:60,sourceName:track.presetName,bodyDecay:v[56],cutoff:v[74],
-  fold:v[36],drive:v[104],attack:v[87],sustain:v[90],reverbDecay:rp.decay,reverbVolume:100,
+  trackLevel:rp.level,sourcePitch:60,sourceName:track.presetName,cutoff:v[74],
+  ...(track.machine==='FM Tone'?{ampDecay:v[89]}:{bodyDecay:v[56],fold:v[36]}),drive:v[104],attack:v[87],sustain:v[90],reverbDecay:rp.decay,reverbVolume:100,
   reverbHP:3,reverbLP:64,reverbPre:3,velocity:rp.velocity};
 }
 function compose(song,allowArp){
@@ -325,25 +354,16 @@ function create(source,opts={}){
  song.preservePresetSounds=true;
  delete song.voicingStudy;delete song.patchStudy;delete song.presetSelection;delete song.capturedMix;
  delete song.capturedSource;delete song.soundDesignProfile;
- const p=profiles[song.genre];
  song.tracks.forEach((t,i)=>{
   for(const k of ['presetBytes','presetVersion','presetMigration','presetSelection','nativeDesign','acidVoice',
    'nativeArp','capturedVoice','voiceUnison','melodicDesign','soundDesign','keptSound'])delete t[k];
   const recipe=pickVoice(song,i,required.includes(i)?opts.previous?.[i]:null);
-  t.machine=B.machines[recipe.engine];t.recipe=recipe;
-  t.soundVariant=recipe.variant;t.patchIntent=recipe.why;
-  t.presetName=soundName(i,recipe);
-  t.soundOrigin={kind:'scratch',amount:'redesign',initialized:false,originalBytes:null,originalName:null,
-   originalMachine:t.machine,slot:null,sourceTrack:null,reason:recipe.why+' '+p.goal};
-  if(recipe.acidVoice)t.acidVoice=recipe.acidVoice;
-  if(i!==0&&i!==8)t.melodicDesign={role:t.name,machine:t.machine,why:recipe.why,filterLock:true,
-   noise:recipe.engine===1&&recipe.params[51]>0&&recipe.params[38]===0};
-  for(const [cc,id] of [[16,74],[17,75],[81,104],[30,93],[31,94]])t.cc[cc]=recipe.params[id];
+  setVoice(t,i,recipe);
   t.mod=0;
  });
  compose(song,opts.allowArp!==false);
- return initializers==null?song:bindDraft(song,initializers,version,required);
+ return initializers==null?song:bindDraft(song,initializers,version,required,opts.allowTone,opts.previous);
 }
-root.Scratch={create,designFor,materialize,validateTrack};
+root.Scratch={create,designFor,materialize,validateTrack,machinesFor,tail};
 if(typeof module!=='undefined')module.exports=root.Scratch;
 })(typeof window!=='undefined'?window:globalThis);

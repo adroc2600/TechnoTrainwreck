@@ -1,5 +1,11 @@
 # Techno Trainwreck changelog
 
+## 1.3.1 · 16 December 2026
+
+- Selecting From Scratch now checks compatible records immediately and leaves advanced tools closed. Reconnection can finish an offline scratch draft without regenerating the music.
+- One ordinary blank pattern with matching FM Tone records can supply all parts. The app uses the preferred machines wherever available and identifies FM Tone alternatives in the panel and song guide.
+- Added automatic selection, cache reuse, reconnect, hybrid row, reroll, lock and native round-trip regressions. The new timbres still need a hardware listening check.
+
 ## 1.3.0 · 16 December 2026
 
 - All 21 styles now shape attack placement and gate length independently. Phrases take account of tempo, the patch envelope, competing parts and the section. Selected parts can use a half-speed pad, double-speed percussion or a 15-step percussion cycle against the master pattern.

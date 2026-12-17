@@ -3,7 +3,11 @@ const defaults=window.Initializer.create();
 let initSet=defaults.get(),sourcePending=false;
 const pendingRows=new Set();
 const controls=window.SourceControls.mount({
- changed(i){if(Number.isInteger(i))pendingRows.add(i);else sourcePending=true;buttonsNative();sourceFeedback('Settings pending. Apply a row, apply sounds or generate a song.');},
+ changed(i,prepare){
+  if(Number.isInteger(i))pendingRows.add(i);else sourcePending=true;
+  buttonsNative();sourceFeedback('Settings pending. Apply a row, apply sounds or generate a song.');
+  if(prepare)void prepareScratch(Number.isInteger(i)?[i]:allTracks);
+ },
  apply(what,tracks){
   if(what==='Sound'&&tracks.length===16&&!selective())return applySelectedSource({reload:false});
   return applyParts(what,tracks,{discover:true});
@@ -25,15 +29,24 @@ function localVersion(){
  }
  if(song?.sourceConfig&&mixed)return song.tracks.find(t=>t.presetVersion)?.presetVersion;
 }
+function alternativeSummary(){
+ const adapted=allTracks.filter(i=>song?.tracks[i].recipe?.preferredMachine);
+ return adapted.length?'FM Tone alternatives on '+adapted.map(trackLabel).join(', ')+'. ':'';
+}
+function canInitialize(set,required){
+ return !!set?.records['FM Tone']||!window.Initializer.missing(set,required).length;
+}
+function draftMachines(){
+ return [...new Set((song?.tracks||[]).filter(t=>!t.unused&&!t.presetBytes&&t.recipe).map(t=>t.machine))];
+}
 function showDefaults(){
- const s=defaults.get(version());
- const required=[...new Set((song?.tracks||[]).filter(t=>t.soundOrigin?.kind==='scratch'&&!t.presetBytes).map(t=>t.machine))];
- const missing=window.Initializer.missing(s,required);
- $('initState').textContent=(s?'Checked layout v'+s.version+' · '+Object.entries(s.records).map(([m,r])=>m+' ('+(r.sourceSlot??s.sourceSlot)+')').join(', ')+'. ':
-  'No matching templates cached. ')+(missing.length?'Missing '+missing.join(', ')+'. ':'')+
-  'Generate checks cached defaults first. On a supported connection it can read empty patterns automatically. '+defaults.warning;
+ const s=defaults.get(version()),required=draftMachines();
+ const ready=s&&canInitialize(s,required);
+ $('initState').textContent=alternativeSummary()+(s?
+  'Checked layout v'+s.version+' · '+Object.entries(s.records).map(([m,r])=>m+' ('+(r.sourceSlot??s.sourceSlot)+')').join(', ')+'. ':
+  'From Scratch checks for compatible sounds automatically on a supported connection. ')+defaults.warning;
  $('forgetInit').disabled=!initSet||busy;
- $('bindDraft').disabled=!s||busy||missing.length>0||!song?.tracks.some(t=>!t.presetBytes&&t.recipe);
+ $('bindDraft').disabled=busy||!ready||!required.length;
 }
 function refreshSources(connected){
  const {scratch}=controls.refresh();
@@ -52,7 +65,7 @@ function refreshSources(connected){
   $('kitState').textContent='Captured slots for layout v'+version()+' · '+(Object.keys(compatibleKits(version())).join(', ')||'none');
   $('sourceState').textContent=sourcePending||pendingRows.size?'Source changes pending. Apply or generate before uploading.':
    song?.sourceConfig&&isComplete()?'Current song has native sound records for all tracks. See the palette for individual sources.':
-   scratch&&!initSet?'Scratch draft only. Generate with a supported connection to check for matching defaults.':'Apply settings to resolve your sounds.';
+   scratch&&draftMachines().length?'Scratch draft. Waiting for compatible native sounds.':'Apply settings to resolve your sounds.';
   $('sourceState').classList.toggle('warn',!assigned());
  }
  showDefaults();
@@ -75,10 +88,53 @@ function errorSource(e){
  const info='Source not applied. '+e.message+' Previous song retained.';
  msg(info,true);sourceFeedback(info,true);status(info,true);buttonsNative();
 }
+async function ensureMachines(required,v,discover){
+ let set=defaults.get(v),reason='';
+ if(!canInitialize(set,required)&&discover&&connectedNow()&&N.knownFirmware(identity)){
+  const device=dev;
+  stop();lock(true);
+  try{
+   const found=await defaults.discover({identity,version:v,required,allowTone:true,exclude:slots,
+    read:slot=>device.read(slot),onProgress:slot=>{
+     if(dev!==device||!connectedNow())return false;
+     const label='Checking '+N.bank(slot)+' for compatible sounds · read only';
+     $('initState').textContent=label;msg(label);
+    }});
+   reason=found.reason;
+  }catch(e){reason='Automatic discovery stopped. '+e.message}
+  finally{lock(false)}
+  if(dev!==device||!connectedNow()||version()!==v)throw Error('Device connection changed during initialization.');
+  set=defaults.get(v);
+ }
+ if(set)initSet=set;
+ if(canInitialize(set,required))return {set,reason:''};
+ return {reason:reason||'Connect a supported Digitone II for automatic read-only discovery.'};
+}
+// Hybrid rows stay pending until applied. A pending genre change also keeps
+// the current song intact while we check the cache and connected device.
+async function prepareScratch(tracks){
+ if(busy||sourceAction)return;
+ try{
+  const config=controls.config(),fresh=tracks.filter(i=>!keepSounds.has(i)&&E.request(config,i).kind==='scratch');
+  if(!fresh.length)return;
+  const required=window.Scratch.machinesFor($('genre').value,fresh);
+  const {reason}=await ensureMachines(required,version(),true);
+  buttonsNative();
+  const summary=(reason||'Native sounds available.')+' '+(song.genre!==$('genre').value?
+   'Generate to apply the new genre.':'Apply sounds or generate when ready.');
+  sourceFeedback(summary,!!reason);msg(summary,!!reason);
+ }catch(e){errorSource(e)}
+}
 async function applyParts(what,tracks=allTracks,{generate=false,discover=generate}={}){
  if(busy||sourceAction)return false;
  try{
-  if(!generate&&song.genre!==$('genre').value)throw Error('Generate first or return to '+song.genre+'.');
+  if(!generate&&song.genre!==$('genre').value){
+   if(discover&&what!=='Sequence'&&controls.refresh().scratch){
+    await prepareScratch(tracks);
+    return false;
+   }
+   throw Error('Generate first or return to '+song.genre+'.');
+  }
   const config=controls.config(),seed=nextSeed(),versionNow=version();
   const newSong=generate?{root:$('rootNote').value,scale:$('musicalScale').value,genre:$('genre').value,bpm:+$('bpm').value,bars:+$('bars').value,
    complexity:+$('complexity').value,swing:+$('swing').value,seed,sidechain:window.forgeReadSidechain?.()}:null;
@@ -97,33 +153,12 @@ async function applyParts(what,tracks=allTracks,{generate=false,discover=generat
   const fresh=sounds.filter(i=>!keepSounds.has(i)&&E.request(config,i).kind==='scratch');
   const required=[...new Set(fresh.map(i=>next.tracks[i].machine))];
   if(required.length){
-   const available=()=>defaults.get(versionNow);
-   let missing=window.Initializer.missing(available(),required);
-   if(missing.length&&discover&&connectedNow()&&N.knownFirmware(identity)){
-    const device=dev;
-    stop();lock(true);
-    try{
-     const found=await defaults.discover({identity,version:versionNow,required,exclude:slots,
-      read:slot=>device.read(slot),onProgress:(slot,needed)=>{
-       if(dev!==device||!connectedNow())return false;
-       const label='Checking '+N.bank(slot)+' for '+needed.join(', ')+' defaults · read only';
-       $('initState').textContent=label;msg(label);
-      }});
-     reason=found.reason;
-    }catch(e){reason='Automatic discovery stopped. '+e.message}
-    finally{lock(false)}
-    if(dev!==device||!connectedNow()||version()!==versionNow)throw Error('Device connection changed during initialization.');
-   }
-   const set=available();
-   missing=window.Initializer.missing(set,required);
-   if(set)initSet=set;
-   if(!missing.length)next=E.resolve(previous,{...options,initializers:set});
-   else{
-    reason||='Missing layout v'+versionNow+' defaults for '+missing.join(', ')+'. '+
-     (connectedNow()?'Check the connected firmware and available empty patterns.':'Connect a supported Digitone II for automatic read-only discovery.');
-    // A single-track request must not unbind another track or silently
-    // replace a ready sound if the new machine has no valid record.
-    if(!generate&&tracks.length<16&&fresh.some(i=>previous.tracks[i].presetBytes))throw Error(reason);
+   const found=await ensureMachines(required,versionNow,discover);
+   reason=found.reason;
+   if(found.set)next=E.resolve(previous,{...options,initializers:found.set,allowTone:true});
+   else if(!generate&&tracks.length<16&&fresh.some(i=>previous.tracks[i].presetBytes)){
+    // Never replace a ready individual sound with an unbound draft.
+    throw Error(reason);
    }
   }
   const changed=window.ForgeSourceSwitch.differences(previous,next);
@@ -136,21 +171,37 @@ async function applyParts(what,tracks=allTracks,{generate=false,discover=generat
   const summary=changed.length+' patch records changed'+(changed.length?' ('+changed.map(trackLabel).join(', ')+')':'')+'. '+(sequences.length?
    sequences.filter(i=>!controls.keeps().includes(i)&&!song.tracks[i].unused).length+' sequences generated. ':'Sequence retained except for unused tracks. ')+
    (draft.length?'Draft only. Missing native sounds on '+allTracks.filter(i=>!song.tracks[i].presetBytes).map(trackLabel).join(', ')+'. '+reason+' Upload disabled. ':'')+
-   song.sourceBalance.notes.join(' ');
+   alternativeSummary()+song.sourceBalance.notes.join(' ');
   sourceFeedback(summary,!!draft.length);status(summary,!!draft.length);msg(summary,!!draft.length);
   return true;
  }catch(e){errorSource(e);return false;}
+}
+function bindDraft(set){
+ const bound=E.bindDraft(song,set,version(),true);
+ const changed=window.ForgeSourceSwitch.differences(song,bound);
+ stop();song=bound;lastPaletteChange={song,tracks:changed};verified=null;lastGuideContext=null;
+ render();buttonsNative();
+ const summary='Prepared '+changed.length+' native sounds. '+alternativeSummary()+'Notes and mixer retained. No hardware writes.';
+ sourceFeedback(summary);msg(summary);
+}
+async function finishScratchDraft(){
+ if(!song?.sourceConfig||sourcePending||pendingRows.size||!N.knownFirmware(identity))return;
+ const required=draftMachines();
+ if(!required.length||!controls.refresh().scratch)return;
+ const draft=song;
+ try{
+  const {set,reason}=await ensureMachines(required,version(),true);
+  if(song!==draft)return;
+  if(set)bindDraft(set);
+  else{sourceFeedback(reason,true);msg(reason,true)}
+ }catch(e){sourceFeedback(e.message,true);msg(e.message,true)}
 }
 function wireInputs(){
  window.forgeLoadSources=loaded=>{sourcePending=false;pendingRows.clear();controls.restore(loaded);};
  $('bindDraft').onclick=()=>{
   if(busy||!initSet)return;
-  try{
-   const bound=E.bindDraft(song,defaults.get(version()),version());
-   const changed=window.ForgeSourceSwitch.differences(song,bound);
-   stop();song=bound;lastPaletteChange={song,tracks:changed};verified=null;lastGuideContext=null;
-   render();buttonsNative();sourceFeedback('Bound '+changed.length+' initialized records. Existing recipes, notes and mixer retained. No hardware writes.');
-  }catch(e){sourceFeedback(e.message,true);msg(e.message,true);}
+  try{bindDraft(defaults.get(version()))}
+  catch(e){sourceFeedback(e.message,true);msg(e.message,true)}
  };
  $('forgetInit').onclick=()=>{
   defaults.forget();initSet=null;
@@ -234,7 +285,7 @@ async function detect(){if(detectionJob)return detectionJob;if(busy||scanJob)ret
  try{if(!navigator.requestMIDIAccess)throw Error("Web MIDI unavailable. Open in desktop Chrome or Edge using a trusted HTTPS site or the optional localhost launcher.");access=await navigator.requestMIDIAccess({sysex:true});access.onstatechange=onPortsChanged;refreshPorts();let ports=[...access.outputs.values()].filter(p=>p.state==='connected'&&/digitone/i.test(p.name));if(ports.length!==1)throw Error('Connect exactly one Digitone II over USB (found '+ports.length+').');output=ports[0];$('port').value=output.id;let ins=[...access.inputs.values()].filter(p=>p.state==='connected'&&/digitone/i.test(p.name));if(ins.length!==1)throw Error('Exactly one matching MIDI input is required.');let candidate=new N.Device(ins[0],output);await ins[0].open();await output.open();const fresh=await candidate.identity();const same=previous&&previous.input===ins[0].id&&previous.output===output.id&&previous.identity.version===fresh.version&&previous.identity.build===fresh.build;if(!same){verified=null;expectedBank.clear();bankAudit=null;$('nativeAuto').checked=false;$('autoPalette').checked=false;clearReset();}identity=fresh;dev=candidate;defaults.reconnect();connectedOutput=output;$('nativeIdentity').textContent='DNII '+identity.version+' / build '+identity.build;msg(N.knownFirmware(identity)?'Firmware recognized. Uploads available without a backup folder.':'Firmware detected; read-only scans available. Native writes blocked for this build.',!N.knownFirmware(identity));}
  catch(e){dev=null;identity=null;connectedOutput=null;verified=null;$('nativeAuto').checked=false;$('autoPalette').checked=false;msg(e.message,true);$('nativeIdentity').textContent='Not verified · retry detection';setScanState('Automatic scan cannot start: '+e.message+' Click Connect / Scan again after granting MIDI access. If local-file permissions are blocked, try Launch.command.');}
  finally{lock(false);try{libraryStatus()}catch(e){console.error(e)}}
- if(connectedNow()){if(curated()){loadSourceSlot();if(!custom()&&readySource()&&!assigned())applyCurrentSource();await ensureLibrary({startup:true});}else if(readySource())await ensureLibrary({startup:true});else setScanState('Connected. Choose a sound source; library scan starts on Generate only if needed.');}
+ if(connectedNow()){await finishScratchDraft();if(curated()){loadSourceSlot();if(!custom()&&readySource()&&!assigned())applyCurrentSource();await ensureLibrary({startup:true});}else if(readySource())await ensureLibrary({startup:true});else setScanState('Connected. Choose a sound source; library scan starts on Generate only if needed.');}
  })();try{await detectionJob}finally{detectionJob=null;if(portChangePending){portChangePending=false;if(!connectedNow()&&access)onPortsChanged();else buttonsNative();}}
 }
 $('connect').onclick=detect;$('scanAgain').onclick=()=>connectedNow()?ensureLibrary({startup:true,force:true}):detect();$('backupFolder').onclick=async()=>{if(busy)return;if(folder){folder=null;$('backupFolder').textContent='Backups off — choose folder (optional)';msg('Backups disabled. Replaced data cannot be recovered through Techno Trainwreck.');buttonsNative();return}try{if(!window.showDirectoryPicker)throw Error('Use desktop Chrome or Edge with local file permissions.');folder=await window.showDirectoryPicker({mode:'readwrite'});$('backupFolder').textContent='Backups on: '+folder.name+' (click to disable)';buttonsNative()}catch(e){msg('Backup folder not selected: '+e.message,true)}};$('nativeAuto').onchange=buttonsNative;$('port').addEventListener('change',()=>{verified=null;dirty()});
@@ -311,12 +362,12 @@ function applyCurrentSource(editTrack){if(selective()){
 }
 sourcePending=false;if(single)pendingRows.delete(editTrack);else pendingRows.clear();stop();song=result.song;lastPaletteChange={song,tracks:changed};verified=null;lastGuideContext=null;render();sourceFeedback((changed.length?changed.length+" of "+(16-keep.length)+" eligible patch records changed ("+changed.map(i=>"T"+String(i+1).padStart(2,"0")).join(", ")+").":"No patch records changed. Compatible choices, fixed overrides or the same saved kit may limit variation.")+" "+keep.length+" tracks kept. "+timbre.length+" tracks have different sound parameter data. "+(unchanged.length?"Unchanged sound parameters: "+unchanged.map(i=>"T"+String(i+1).padStart(2,"0")).join(", ")+". ":"")+"Composition unchanged. "+(!curated()&&!procedural()?(keepSounds.has(0)?"T01 kick kept by Keep Sound. ":overrides()[0]?"T01 kick is locked by your manual role override. ":timbre.includes(0)?"T01 kick sound parameters changed. ":"T01 kick unchanged: compatible choices or source parameters limit variation. "):"")+(changed.length?"Upload current sounds to hear them on the DN2.":""),!changed.length);const message=single?'Track selection applied.':curated()?'Saved pattern sounds loaded.':result.changed?'Fresh sound palette loaded.':'Same sound palette: available compatible sounds or manual overrides limit variation.';msg(message+' Notes, timing, arrangement, mutes and composition seed retained. No hardware writes; use Upload current song to hear it on the DN2.',!result.changed);status(message+' Composition unchanged.',!result.changed);return true}catch(e){sourceFeedback('Sound source not applied: '+e.message+'. Previous song retained.',true);msg('Sound source not applied: '+e.message+'. Previous song retained.',true);buttonsNative();return false}}
 async function uploadChangedPalette(){if(resetRequested()){sourceFeedback('Sound upload blocked: turn off full project initialization first.',true);return;}const reasons=uploadBlockers();if(reasons.length){sourceFeedback('Sound upload blocked: '+reasons.join(' '),true);return;}await sync(true);sourceFeedback(verified===fingerprint()?'Sound palette uploaded and verified on the Digitone II. Select a destination pattern on the hardware to audition.':'Sound upload not verified. See upload status and recovery controls.',verified!==fingerprint());}
-async function applySelectedSource({reload=true}={}){
+async function applySelectedSource({reload=true,discover=reload}={}){
  if(curated()&&matchingKit()&&!connectedNow())reload=false;
  if(selective()){
   if(curated()&&!matchingKit()&&reload&&connectedNow()&&!await captureSource())return;
   const before=song;
-  if(await applyParts('Sound',allTracks,{discover:reload})&&assigned()&&$('autoPalette').checked&&window.ForgeSourceSwitch.differences(before,song).length)await uploadChangedPalette();
+  if(await applyParts('Sound',allTracks,{discover})&&assigned()&&$('autoPalette').checked&&window.ForgeSourceSwitch.differences(before,song).length)await uploadChangedPalette();
   return;
  }
  if(keepSounds.size===16){sourceFeedback('All 16 sounds are kept. Uncheck at least one track to change sounds.');return;}
@@ -346,7 +397,7 @@ $('saveLibrary').onclick=()=>dl('trainwreck-sound-library.json',JSON.stringify({
 async function captureSource({generate=false}={}){if(busy||!connectedNow()){msg('Connect Digitone II before reading your source pattern.',true);return false}const label=sourceLabel(),slot=sourceIndex();if(slot===null){msg('Enter a source pattern such as H15.',true);return false}const key=kitKey(),genre=$('genre').value;stop();lock(true);try{msg('Reading '+label+' sounds (no writes)…');const r=await dev.read(slot);N.firmwareLayout(r.payload,identity);const kit=B.captureKit(r.payload,version(),slot);kit.sourceSlot=label;kit.capturedAt=new Date().toISOString();const persisted=cacheKit(kit,key);lastGuideContext=null;if(generate)applyCurrentSource();const warnings=kit.presets.map((b,i)=>!B.usable(B.preset(b))||kit.levels[i]===0?'T'+String(i+1).padStart(2,'0'):null).filter(Boolean);libraryStatus();setScanState('Your sounds ready · no library scan needed.');msg('Captured '+label+' for '+genre+'. '+(persisted?'Saved in this browser.':'Session only; storage unavailable.')+(warnings.length?' Check initialized/generated or silent tracks: '+warnings.join(', ')+'.':'')+' No hardware writes during capture.',!persisted||warnings.length>0);return true}catch(e){msg('Source read refused: '+e.message,true);return false}finally{lock(false)}}
 $('kitSlot').onchange=()=>{lastGuideContext=null;verified=null;if(custom()){sourcePending=true;buttonsNative()}else if(curated()&&matchingKit())applyCurrentSource();else buttonsNative()};
 const oldGenre=$('genre').onchange;$('genre').onchange=()=>{if(curated())loadSourceSlot();oldGenre();if(curated()){lastGuideContext=null;ensureLibrary();}libraryStatus()};
-$('soundSource').onchange=()=>{if(keepSounds.size===16){$('soundSource').value=actualSource();sourceFeedback('All 16 sounds are kept. Uncheck at least one track to change sources.');buttonsNative();return;}if(procedural()&&keepSounds.size){$('soundSource').value=actualSource();sourceFeedback('Clear Keep Sound locks before switching to legacy procedural mode.',true);buttonsNative();return;}controls.modeChanged();sourcePending=true;if(curated()){loadSourceSlot();$('libraryDetails').open=false;}else $('libraryDetails').open=!procedural()&&!custom();lastGuideContext=null;verified=null;libraryStatus();void applySelectedSource({reload:false});};$('applySource').onclick=()=>applySelectedSource({reload:true});function saveGuide(){try{let bank=+$('destinationBank').value,c=lastGuideContext&&lastGuideContext.fingerprint===fingerprint()&&lastGuideContext.bank===bank?lastGuideContext:{bank,verifiedSlots:[],firmware:identity,status:'Local song snapshot; no matching verified upload captured.'};dl(window.ForgeReport.filename(song),window.ForgeReport.make(song,{
+$('soundSource').onchange=()=>{if(keepSounds.size===16){$('soundSource').value=actualSource();sourceFeedback('All 16 sounds are kept. Uncheck at least one track to change sources.');buttonsNative();return;}if(procedural()&&keepSounds.size){$('soundSource').value=actualSource();sourceFeedback('Clear Keep Sound locks before switching to legacy procedural mode.',true);buttonsNative();return;}controls.modeChanged();sourcePending=true;if(curated()){loadSourceSlot();$('libraryDetails').open=false;}else $('libraryDetails').open=!procedural()&&!custom();lastGuideContext=null;verified=null;libraryStatus();void applySelectedSource({reload:false,discover:controls.refresh().scratch});};$('applySource').onclick=()=>applySelectedSource({reload:true});function saveGuide(){try{let bank=+$('destinationBank').value,c=lastGuideContext&&lastGuideContext.fingerprint===fingerprint()&&lastGuideContext.bank===bank?lastGuideContext:{bank,verifiedSlots:[],firmware:identity,status:'Local song snapshot; no matching verified upload captured.'};dl(window.ForgeReport.filename(song),window.ForgeReport.make(song,{
  ...c,muted:[...muted],depth:$('guideDepth').value,keptTracks:[...keepSounds],
  changedTracks:lastPaletteChange?.song===song?lastPaletteChange.tracks:undefined,
  expectedBank:c===lastGuideContext?expectedBank:undefined

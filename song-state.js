@@ -189,7 +189,7 @@ const play=b=>({0:'POLY',2:'MONO',3:'MONO LEGATO'})[b?.[324]]??null;
 function setup(b){
  if(!b)return {};
  const a=arp({presetBytes:b},[],false);
- const glide=b[244]===1&&play(b)==='MONO LEGATO'&&b[326]===100&&b[327]===2&&b[328]===0&&
+ const glide=[0,1].includes(b[244])&&play(b)==='MONO LEGATO'&&b[326]===100&&b[327]===2&&b[328]===0&&
   b[329]===1&&b[330]===0&&b[226]===64&&b[227]===0;
  return {filter:['Multimode','Lowpass 4'][b[245]],play:play(b),
   glide:glide?'Constant time · amount 100':null,

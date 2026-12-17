@@ -212,8 +212,8 @@ function resolve(current,opts){
  // A sound-only reroll cannot create the input required by the native arp.
  const allowArp=regenerate.has(12)||current?.sections.some(s=>s.tracks.includes(12)&&
   s.notes?.[12]?.some(n=>n.pitches.length>1&&n.len>=2));
- const candidate=Scratch.create(S.plan(fresh),{version,soundSeed,required,allowArp,
-  previous:!newSong&&!replacing.length?current.tracks:undefined});
+ const previousSounds=!newSong&&!replacing.length?current.tracks:undefined;
+ const candidate=Scratch.create(S.plan(fresh),{version,soundSeed,required,allowArp,previous:previousSounds});
  const result=copy(newSong?candidate:current);
  if(!newSong&&result.soundSource==='captured')result.retainCapturedMix=true;
  result.mixLevels??=copy(candidate.mixLevels);
@@ -300,7 +300,7 @@ function resolve(current,opts){
  // rows. In particular, T13 must use the available voices and held inputs of
  // this arrangement, even on a sound-only reroll.
  if(initializers&&required.length){
-  const built=Scratch.materialize(result,initializers,version,required);
+  const built=Scratch.materialize(result,initializers,version,required,opts.allowTone,previousSounds);
   for(const i of required)result.tracks[i]=built.tracks[i];
   const t=result.tracks[12];
   if(required.includes(12)&&result.arpInputTrack===12&&!t.presetBytes[331]){
@@ -326,7 +326,7 @@ function resolve(current,opts){
   result.soundSource=onlyScratch?'scratch':'hybrid';
   result.designMethod=result.soundSource;
   delete result.presetSelection;
-  if(chosen.has(8)&&requests[8].kind==='scratch'&&candidate.rumbleDesign)result.rumbleDesign=copy(candidate.rumbleDesign);
+  if(chosen.has(8)&&requests[8].kind==='scratch'&&candidate.rumbleDesign)result.rumbleDesign=Scratch.tail(result);
   else if(chosen.has(8)||newSong)delete result.rumbleDesign;
   if(result.transitionDesign&&!result.rumbleDesign)result.transitionDesign.sharedFX=false;
  }
@@ -349,8 +349,8 @@ function resolve(current,opts){
  if(result.rumbleDesign)result.rumbleDesign.trackLevel=mix[8];
  return result;
 }
-function bindDraft(song,initializers,version){
- const result=Scratch.materialize(song,initializers,version);
+function bindDraft(song,initializers,version,allowTone=false){
+ const result=Scratch.materialize(song,initializers,version,undefined,allowTone);
  for(const [i,t] of result.tracks.entries()){
   if(t.unused&&!t.presetBytes){
    const record=initializers.records['FM Tone']??Object.values(initializers.records)[0];
