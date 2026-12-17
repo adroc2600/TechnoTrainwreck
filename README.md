@@ -1,8 +1,22 @@
-# Techno Trainwreck 1.3.3
+# Techno Trainwreck 1.3.4
 
 **Every disaster is a learning opportunity.**
 
 Extract **TechnoTrainWreck.zip** with its complete folder structure. Keep the **Resources** folder beside the scripts. Open **index.html** in desktop Chrome or Edge. You can generate and study a draft offline. Leave automatic upload off while exploring. Native sounds need a compatible source and device operations require your consent. See [the hardware warning](#important-hardware-warning) before connecting.
+
+## New in 1.3.4
+
+**Read the length of each note in the sequencer.** The block marks the attack. The stripe below shows how long the gate stays open. Blue marks chords, a second stripe shows overlap, and a white edge means the gate crosses the visible boundary. Hover over the attack for the encoded LEN. The HTML guide shows the same values. The bars follow the grid, with swing and microtiming shown separately.
+
+**On the Digitone II**, enter Grid Recording, press a placed **TRIG + NOTE EDIT**, select a note and read **LEN**. The track default can still read 1/16. Play the pattern to hear the durations. The NOTE EDIT preview with FUNC + YES ignores LEN and TIME. With a fixed AHD hold, the amplifier ignores note-off, so a short percussion gate can still produce a long tail.
+
+To hear the new phrasing, use **Generate new song** or **Sequence** on an unlocked row. Loading a saved song or changing only a sound keeps the written lengths. Fresh From Scratch chord and lead sounds in selected styles also use revised sustain and release settings. Kept sounds stay intact.
+
+- In **Acid Techno**, compare the detached accents that have room to ring with the linked T08 pitches. In **Detroit**, listen for T10 chords holding longer in the break and leaving gaps before T08 returns.
+- In **Melodic** and **Progressive Techno**, listen for single pitches briefly overlapping on T11 in an answering bar. A long release, fixed AHD hold or T13 arpeggio entrance can prevent the overlap.
+- In **Dub Techno**, the bass can hold toward the next kick while the short chord leaves room for the delay.
+
+The preview and diagrams use pattern time for LEN. A quarter note spans four steps at 1×, two at ½× and eight at 2×. This follows the [SYXGRID H147 emulator observations](https://github.com/xrcstrecords/syxgrid-digitone-ii/blob/52b018fdf9fbc54a457ea7017241a96af6b6ea30/sysex-visualiser.html#L14156-L14161). Physical confirmation at other track speeds is pending. The [community length map](https://github.com/xrcstrecords/syxgrid-digitone-ii/blob/52b018fdf9fbc54a457ea7017241a96af6b6ea30/sysexmap/mappings.json#L268-L276) reports independent timing measurements for six divisions from 1/128 through 1/4. Other displayed durations use the existing table.
 
 ## New in 1.3.3
 
@@ -166,7 +180,7 @@ Library selection now searches a wider set of role-appropriate candidates, prefe
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.3.3 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.3.4 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -355,7 +369,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.3.3>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.3.4>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
@@ -471,6 +485,7 @@ Developers can use Node.js to run the regression tests in a source checkout. The
 
 ```bash
 node rhythm-test.js
+node gate-test.js
 node key-clock-test.js
 node keyboard-test.js
 node initializer-test.js

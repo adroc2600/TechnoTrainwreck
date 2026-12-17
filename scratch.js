@@ -7,6 +7,7 @@ const F=root.Forge||require('./engine'),B=root.ForgeLibrary||require('./library'
 const S=root.ForgeSynth||require('./synth'),C=root.ForgeComposition||require('./composition');
 const H=root.ForgeHarmony||require('./harmony'),D=root.ForgeTechnoDesign||require('./techno-design');
 const Styles=root.StyleRules||require('./style-rules');
+const Rhythm=root.Rhythms||require('./Resources/rhythms');
 const FM=root.FMAlternatives||require('./Resources/fm-alternatives');
 const {profiles}=root.SynthesisRules||require('./Resources/synthesis');
 const check=(v,msg)=>{if(!v)throw Error(msg);};
@@ -153,7 +154,7 @@ function vary(i,recipe,offset){
  recipe.variation=offset;
  return recipe;
 }
-function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed,alternative=false,variation){
+function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed,alternative=false,variation,phrased=machine==null){
  const p=profiles[song.genre];
  check(p&&Number.isInteger(i)&&i>=0&&i<16,'Unknown synthesis style or role.');
  check(Number.isInteger(soundSeed)&&Number.isFinite(song.complexity)&&song.complexity>=0&&song.complexity<=100,
@@ -217,6 +218,14 @@ function designFor(song,i,machine,soundSeed=song.soundSeed??song.seed,alternativ
  if(acidVoice)Object.assign(setup,{251:0,324:3,325:0,326:100,327:2,328:0,329:1,330:0});
  const recipe={engine,params:v,variant,setup,why,soundSeed,
   context:{genre:song.genre,bpm:song.bpm,complexity:song.complexity}};
+ // Keep pre-1.3.4 JSON recipes reproducible. Imported machines do not opt
+ // into this contour, even when used as targets for a library edit.
+ const envelope=phrased&&v[97]===1&&Rhythm.phraseEnvelope(song.genre,i);
+ if(envelope){
+  v[90]=envelope.sustain;v[91]=envelope.release;
+  recipe.phrased=true;
+  recipe.why+=' Let the sustained pitch carry the longer answers. Compare its release with the next attack.';
+ }
  if(acidVoice)recipe.acidVoice=acidVoice;
  if(alternative)recipe.preferredMachine=B.machines[preferred];
  vary(i,recipe,variation);
@@ -280,8 +289,9 @@ function validateTrack(t,i){
   check(draft?.context&&Object.hasOwn(profiles,draft.context.genre)&&Number.isInteger(draft.soundSeed),
    tag(i)+' is missing its original scratch design.');
   const alternative=draft.preferredMachine!=null;
-  const expected=designFor(draft.context,i,alternative?'FM Tone':null,draft.soundSeed,alternative,draft.variation);
+  const expected=designFor(draft.context,i,alternative?'FM Tone':null,draft.soundSeed,alternative,draft.variation,draft.phrased===true);
   check(t.machine===B.machines[expected.engine]&&draft.engine===expected.engine&&draft.preferredMachine===expected.preferredMachine&&
+   draft.phrased===expected.phrased&&
    sameControls(draft.params,expected.params)&&sameControls(draft.setup,expected.setup)&&
    t.presetName===soundName(i,expected),tag(i)+' has an invalid or modified scratch recipe. Regenerate this sound.');
   const origin=t.soundOrigin?.kind==='current'?t.soundOrigin.previous:t.soundOrigin;
@@ -321,7 +331,7 @@ function bindDraft(song,initializers,version,required,allowTone=false){
   // Only fresh scratch sounds may change design. Keep imported and
   // retained sounds, note rows and voice allocations independent.
   if(allowTone&&!current&&!t.keptSound&&!initializers.records[t.machine]&&initializers.records['FM Tone']){
-   setVoice(t,i,designFor(t.recipe.context,i,'FM Tone',t.recipe.soundSeed,true,t.recipe.variation));
+   setVoice(t,i,designFor(t.recipe.context,i,'FM Tone',t.recipe.soundSeed,true,t.recipe.variation,t.recipe.phrased===true));
    if(i===8&&song.rumbleDesign)song.rumbleDesign={...tail(song),trackLevel:song.rumbleDesign.trackLevel};
   }
   const draft=t.recipe;

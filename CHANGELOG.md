@@ -1,5 +1,13 @@
 # Techno Trainwreck changelog
 
+## 1.3.4 · 17 December 2026
+
+- Extended bass, chord and lead gates according to genre, phrase position and space before the next attack. Kept the Acid slide chains and left room for T13 arpeggio entrances.
+- Adjusted sustain and release for newly synthesized lyrical chords and leads, plus Detroit keys. Older scratch recipes and saved Acid comparisons retain their original settings.
+- Added gate bars, overlap and page continuations to the sequencer. Hover labels and guide examples use the encoded LEN.
+- Corrected MIDI preview and diagram scaling for track speed. The native track default remains untouched. Nonstandard speeds need a hardware listening check.
+- Added gate, envelope, saved-song, guide and WebKit regressions.
+
 ## 1.3.3 · 17 December 2026
 
 - Fixed unchanged From Scratch sounds on unchecked tracks during Generate and Both. These actions and sound-only rerolls now compare a synthesis control against the previous sound, including FM Tone alternatives.

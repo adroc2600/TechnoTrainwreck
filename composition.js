@@ -65,7 +65,7 @@ function acidInterval(scale,value){
  // Keep the answer on the nearest scale tone. Prefer the higher color in a tie.
  return scale.reduce((a,b)=>Math.abs(b-value)<=Math.abs(a-value)?b:a);
 }
-function acidLine(song,phrase,cell,pitch,k,lock){
+function acidLine(song,phrase,cell,pitch,k,lock,shapeAccents=true){
  const {mask,acc,slides}=phrase, notes=[], depth=song.complexity/100;
  const base=lock?baseCutoff(song.tracks[2]):0;
  for(let bar=0;bar<song.bars;bar++){
@@ -88,7 +88,12 @@ function acidLine(song,phrase,cell,pitch,k,lock){
    // Preserve an overlap into a delayed destination and a gap at the wrap.
    const late=step%2?song.swing/100:0;
    const linked=Math.min(1.375,1.4375-Math.ceil(late*16)/16);
-   const detached=response&&late<.25 ? .75 : response||k===2 ? .625 : .5;
+   // Give a detached accent more body only when there is a written rest.
+   // Leave the slide chain, including its landing note, intact.
+   const space=(mask[j+1]??16)-mask[j];
+   const lean=shapeAccents&&accent&&!slides.includes(j-1)&&space>=2;
+   const detached=lean?(answer||k===2?1:.875):
+    response&&late<.25 ? .75 : response||k===2 ? .625 : .5;
    const len=slide?linked:detached;
    const n={step,pitches:[pitch+interval],vel,len,micro:0};
    // Velocity and a fixed brightness contrast are articulation even at zero.
@@ -898,8 +903,10 @@ function acidComparison(source){
   throw Error('Use an original Acid phrase to compare modulation.');
  // acidLine expects canonical roles. Leave the source in the physical layout.
  const spec={harmonyScale:source.harmonyScale,bars:source.bars,steps:source.steps,swing:source.swing,tracks:F.inverse.map(i=>source.tracks[i])};
- const line=complexity=>acidLine({...spec,complexity},phrase,cell,43+(pc+5)%12,1,true);
- if(!same(line(source.complexity),groove.notes[7]))
+ // A saved 1.3.3 comparison must retain its original detached lengths.
+ const line=(complexity,shape)=>acidLine({...spec,complexity},phrase,cell,43+(pc+5)%12,1,true,shape);
+ const shaped=same(line(source.complexity,true),groove.notes[7]);
+ if(!shaped&&!same(line(source.complexity,false),groove.notes[7]))
   throw Error('The Groove bass or its locks have changed. Use an unedited Acid phrase.');
  const song=structuredClone(source),levels=[0,25,50,75,100,0];
  song.acidComparison={kind:'groove',levels,sourceComplexity:source.complexity};
@@ -907,7 +914,7 @@ function acidComparison(source){
   const sec=structuredClone(groove);
   sec.name=k===5?'REF 0':'MOD '+c;
   sec.loops=1;
-  sec.notes[7]=line(c);
+  sec.notes[7]=line(c,shaped);
   sec.transitionNote='T08 velocity and cutoff at '+c+'%. The filter envelope stays fixed.';
   return sec;
  });

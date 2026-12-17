@@ -2,6 +2,7 @@
  * supplies musical values. All offsets in the state are zero-based. */
 (function(root){
 'use strict';
+const {gateLabel}=root.ForgeNative||require('./native');
 const ink='#192e34',teal='#02665f',rust='#a43716',muted='#52656a',soft='#f4f2ea',rule='#d2d9d6';
 const palette=[rust,'#b04837','#85580f','#80500c','#5f6426','#816146','#5f4633',teal,
  '#285769','#433995','#963258','#5e4284','#166c8e','#77437c','#366353','#8b3947'];
@@ -41,7 +42,9 @@ const hit=(tip,body)=>`<g class="sf-hit"><title>${esc(tip)}</title>${body}</g>`;
 function fig(title,caption,w,h,body,desc=''){
  return `<figure class="sf"><div class="sf-view" tabindex="0" role="region" aria-label="${esc(title)}"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(title)}" viewBox="0 0 ${w} ${h}" style="--sf-width:${round(w*.86)}px"><title>${esc(title)}</title><desc>${esc(desc||caption)}</desc>${body}</svg></div><figcaption><strong>${esc(title)}.</strong> ${esc(caption)}</figcaption></figure>`;
 }
-const tip=n=>`Step ${n.step+1} · ${n.pitches.map(note).join(' + ')} · gate ${n.len} steps · velocity ${n.vel} · timing ${signed(n.ticks)}/24`;
+// Charts use local step columns. LEN is measured in pattern sixteenths.
+const gateEnd=(n,t)=>n.step+n.len*(t.clock?.speed||1);
+const tip=n=>`Step ${n.step+1} · ${n.pitches.map(note).join(' + ')} · gate ${gateLabel(n.len)} · velocity ${n.vel} · timing ${signed(n.ticks)}/24`;
 function lockMap(t){
  const map=new Map();
  for(const lane of t.locks)for(const {step,value} of lane.values){
@@ -64,7 +67,7 @@ function axis(start,count,x,cell,h){
  })+line(x+count*cell,27,x+count*cell,h);
 }
 function grid(s,p,rows,start,count,focus){
- const numbered=focus==='Drums',gates=focus==='Low end',left=numbered?184:162,cw=(920-left)/count,dy=numbered?34:26;
+ const numbered=focus==='Drums',gates=focus==='Low end',left=numbered?184:162,cw=(920-left)/count,dy=numbered?38:gates?26:30;
  const height=36+rows.length*dy;
  let body=axis(start,count,left,cw,height-8),locked=false;
  rows.forEach((t,j)=>{
@@ -77,12 +80,15 @@ function grid(s,p,rows,start,count,focus){
    body+=box(left+cw*(from-start),y+2,cw*(start+count-from),dy-6,rule);
   }
   for(const n of t.notes){
-   if(n.step<start||n.step>=start+count)continue;
-   const x=left+cw*(n.step-start),params=locks.get(n.step),l=params?' · '+params.join(' · '):'';
-   const height=dy-8;
-   let glyph=gates
-    ?box(x,y+7,cw*Math.min(n.len,start+count-n.step),10,c)+line(x,y+2,x,y+20,ink,2)
-    :box(x+1,y+3,cw-2,height,c,numbered?'':` opacity="${round(.36+.64*n.vel/127)}"`);
+   const begin=Math.max(start,n.step),end=Math.min(last,start+count,gateEnd(n,t));
+   if(end<=begin)continue;
+   const x=left+cw*(begin-start),params=locks.get(n.step),l=params?' · '+params.join(' · '):'';
+   const gate=box(x,gates?y+7:y+dy-7,cw*(end-begin),gates?10:4,c);
+   // A gate crossing a page boundary continues without a second attack.
+   if(n.step<start){body+=hit(tr(i)+' · Held from local step '+(n.step+1)+' · '+gateLabel(n.len),gate);continue;}
+   let glyph=gate+(gates
+    ?line(x,y+2,x,y+20,ink,2)
+    :box(x+1,y+3,cw-2,dy-12,c,numbered?'':` opacity="${round(.36+.64*n.vel/127)}"`)+line(x,y+dy-8,x,y+dy-2,ink,1.5));
    if(numbered){
     glyph+=label(x+cw/2,y+18,n.vel,'white','middle',13,700)+box(x+4,y+24,(cw-8)*n.vel/127,2,'white');
    }else if(!gates&&n.pitches.length>1)glyph+=label(x+cw/2,y+17,n.pitches.length,n.vel>65?'white':ink,'middle',12,750);
@@ -93,7 +99,7 @@ function grid(s,p,rows,start,count,focus){
  const key=numbered?'Each number is velocity. Read the short underline as a relative accent.':
   gates?'Vertical ticks mark attacks. Horizontal gates show written lengths clipped at the right edge. Envelope tails and delay returns may extend further.':
   'Darker blocks mark stronger velocities within a row. Numbers show the pitch count of a chord.';
- const cap=key+(locked?' A dark top edge marks a lock.':'')+' Step columns omit timing shifts.'+
+ const cap=key+(gates?'':' The stripe below each attack shows its gate on the local grid.')+(locked?' A dark top edge marks a lock.':'')+' Step columns omit timing shifts.'+
   (rows.some(t=>t.clock?.perTrack)?' Read each track on its own clock. Gray tails lie beyond the local length. See the cycle diagram for repeats.':'');
  return fig(`${focus} · ${bars(p,start,count)}`,cap,932,height,body,rows.map(t=>`${tr(t.i)} at steps ${t.notes.filter(n=>n.step>=start&&n.step<start+count).map(n=>n.step+1).join(', ')||'none'}`).join('. '));
 }
@@ -137,7 +143,7 @@ function roll(s,i){
  const graphs=[];
  for(let start=0;start<steps;start+=span){
   const count=Math.min(span,steps-start),end=start+count;
-  const notes=t.notes.filter(n=>n.step<end&&n.step+n.len>start);
+  const notes=t.notes.filter(n=>n.step<end&&gateEnd(n,t)>start);
   if(!notes.length)continue;
   const pitches=[...new Set(notes.flatMap(n=>n.pitches))].sort((a,b)=>b-a);
   const h=pitches.length*23+36;
@@ -146,7 +152,7 @@ function roll(s,i){
    b+=label(56,45+j*23,note(n),c,'end',14,700)+line(left,49+j*23,left+count*cw,49+j*23);
   });
   for(const n of notes){
-   const x=left+Math.max(0,n.step-start)*cw,g=Math.min(n.step+n.len,end)-Math.max(n.step,start);
+   const x=left+Math.max(0,n.step-start)*cw,g=Math.min(gateEnd(n,t),end)-Math.max(n.step,start);
    const bars=n.pitches.map(pitch=>{
     const y=31+pitches.indexOf(pitch)*23;
     const labelFits=g*cw>46&&n.step>=start;
@@ -158,7 +164,7 @@ function roll(s,i){
   }
   const title=`${tr(i)} ${s.tracks[i].name} · ${bars(p,start,count)}`;
   const desc=notes.map(tip).join('. ');
-  graphs.push(fig(title,'The width of each stripe is the gate on a straight grid. A leading tick marks each attack. Only used pitches appear, with MIDI 60 as C4. Vertical stacks show written input pitches.'+(t.arp?.active?' The native arp processes those inputs.':''),952,h,b,desc));
+  graphs.push(fig(title,'The stripe shows the written gate on a straight local grid at '+(t.clock?.speed||1)+'×. A leading tick marks each attack. Only used pitches appear, with MIDI 60 as C4. Vertical stacks show written input pitches.'+(t.arp?.active?' The native arp processes those inputs.':''),952,h,b,desc));
  }
  return (graphs[0]||'')+(graphs.length>1?detail(`Continue the ${tr(i)} roll in ${p.slot}`,graphs.slice(1).join('')):'');
 }
@@ -413,7 +419,7 @@ function shape(t,filter){
  });
  const c=filter?teal:rust;
  body+=curve(pts,c)+pts.map(([x,y])=>point(x,y,c,3)).join('');
- body+=stages.map((name,j)=>label(26+j*746/stages.length,131,`${name} ${values[j]}`,ink,'start',14,670)).join('');
+ body+=stages.map((name,j)=>label(26+j*746/stages.length,131,`${name} ${ahd&&j===1&&second===127?'NOTE':values[j]}`,ink,'start',14,670)).join('');
  const extra=ahd?(second===127?' The NOTE hold follows the gate.':' Fixed hold ignores note-off.'):' The sustain plateau assumes a held gate.';
  return fig(`${tr(t.i)} · ${filter?'filter':'amp'} ${ahd?'AHD':'ADSR'} · illustrative`,
   'Mapped controls shape this sketch. Horizontal spans use relative control values with a sample gate, without time calibration.'+extra+

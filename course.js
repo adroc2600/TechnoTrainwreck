@@ -7,6 +7,7 @@ const Fig=get('ScoreFigures','./score-figures'),Profiles=get('StyleProfiles','./
  Lessons=get('ProductionLessons','./Resources/techniques'),Sources=get('StudySources','./Resources/sources'),
  Controls=get('StudyControls','./Resources/controls'),Rules=get('StyleRules','./style-rules');
 const Rhythms=get('Rhythms','./Resources/rhythms');
+const {gateLabel}=get('ForgeNative','./native');
 const titles=['Genre masterclass','Generated song overview','Complete track architecture','Synthesis fundamentals',
  'Drum production','Kick drum masterclass','Bassline masterclass','Rumble and low-end construction','Harmony, melody and musical theory',
  'Native sound design','Filters and envelopes','Modulation masterclass','Advanced sequencing','Pattern by pattern',
@@ -99,7 +100,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
  const durations=new Map([[16,'whole'],[12,'dotted half'],[8,'half'],[6,'dotted quarter'],[4,'quarter'],[3,'dotted eighth'],
   [2,'eighth'],[1.5,'dotted sixteenth'],[1,'sixteenth'],[.75,'dotted 32nd'],[.5,'32nd'],[.25,'64th'],
   [64/24,'quarter triplet'],[32/24,'eighth triplet'],[16/24,'sixteenth triplet']]);
- const duration=x=>durations.get(x)||visible(x)+' steps';
+ const duration=x=>durations.get(x)||visible(x)+' × 1/16';
  function common(values){
   const counts=new Map();
   for(const x of values)counts.set(x,(counts.get(x)||0)+1);
@@ -108,12 +109,15 @@ function render(song,s,context,parts,{e,tr,table,note}){
  function rhythm(t,p){
   const r=p.tracks[t.i],ns=r.notes,mode=val(t,97),speed=r.clock?.speed||1;
   const intervals=ns.slice(1).map((n,j)=>((n.step-ns[j].step)*24+n.ticks-ns[j].ticks)/24);
-  const gaps=intervals.filter((x,j)=>x>ns[j].len).length;
+  // Intervals use local steps, but the encoded gates use pattern sixteenths.
+  const gaps=intervals.filter((x,j)=>x/speed>ns[j].len).length;
   const grid=ns.slice(1).map((n,j)=>n.step-ns[j].step),nudged=ns.filter(n=>n.ticks);
   const shifted=ns.filter(n=>n.step%2).length,off=r.timeline.filter(n=>n.position%4).length;
   const sustain=ns.filter(n=>n.len>=4).length;
+  const hold=val(t,88),fixed=mode===0&&hold>=0&&hold<=126;
   const tail=mode===1?'ADSR release '+visible(val(t,91))+' shapes the tail once the gate closes. Compare a shorter gate at the same attack position.':
-   mode===0?'AHD decay '+visible(val(t,89))+' helps set the audible tail. Check HOLD as well as the written gate.':
+   mode===0&&hold===127?'AHD with HOLD set to NOTE follows the gate. Listen to the decay after note-off.':
+   fixed?'AHD with fixed HOLD '+visible(hold)+' ignores note-off at the amplifier. Compare AMP decay '+visible(val(t,89))+' with a shorter setting.':
    'Check the AMP mode and decay on the sound. A gate ending does not guarantee silence.';
   const movement=P.filter(q=>q.tracks[t.i].active).map(q=>{
    const other=q.tracks[t.i].notes;
@@ -127,8 +131,8 @@ function render(song,s,context,parts,{e,tr,table,note}){
    ${shifted} attacks occupy the second step of a swing pair. ${p.swing&&shifted?'Swing '+p.swing+' delays those positions in the app.':'These attacks receive no swing delay in the app.'}
    ${nudged.length?'Offsets span '+showRange(nudged.map(n=>n.ticks))+' ticks among the '+nudged.length+' shifted attacks.':'All local offsets are zero.'}</p>
    <p><b>Gate and space</b> · ${e(common(ns.map(n=>n.len)))}.
-   ${intervals.length?gaps+' of '+intervals.length+' gaps between attacks include a written rest before swing. '+(gaps?'Check how much space that leaves for other parts.':'Try shortening one gate to break the connected line.'):'One entrance leaves the rest of the pattern free of new attacks.'}
-   ${sustain?sustain+' gates last a quarter or longer, giving the sound room to develop.':'Short gates can separate the attacks.'} ${e(tail)}</p>
+   ${intervals.length?'Intervals with a written rest before swing · '+gaps+' of '+intervals.length+'. '+(gaps?'Check how much space that leaves for other parts.':fixed?'Listen for overlap with the following hit.':'Try shortening one gate to break the connected line.'):'One entrance leaves the rest of the pattern free of new attacks.'}
+   ${sustain?'Gates of a quarter note or longer · '+sustain+'.':''} ${e(tail)}</p>
    ${movement.length>1?detail(tr(t.i)+' · timing changes against '+p.slot,table(['Slot','Attacks','Change','New grid steps','Gates ≥ eighth','Frequent gates'],movement)):''}`;
  }
  function clocks(){
@@ -149,7 +153,8 @@ function render(song,s,context,parts,{e,tr,table,note}){
    <p>${e(Rhythms?.profiles[song.genre]?.goal||style.rhythm)} A trig starts a note. LEN controls its gate. AMP decay shapes the sound after the attack. A retrig repeats a stroke inside a step. Two written attacks alone cannot establish retrig use.</p>
    <p>Open FUNC + PAGE to check length and speed. At 1× each step lasts one sixteenth. At 2× the same number of steps passes in half the time. In PER TRACK mode, a shorter lane starts over at its own length. RESET brings the lanes back together. CHANGE controls when a queued pattern can enter. A fractional pass ends at the reset. Equal lengths can still carry groups of three across a bar line.</p>
    ${rows.length?table(['Mode','Steps','Speed','Cycle in 1× sixteenths','RESET','CHANGE','Passes per master','Active parts'],rows):'<p>No active steps in these slots.</p>'}
-   <p>The attack spacing examples use the master pulse. Read the input grid in local steps. Each gate is the stored note length. A signed timing tick is 1/24 of one step. Negative values pull an attack earlier and positive values delay it. Compare the placement with swing temporarily at zero. Offsets can produce a triplet interval without changing the track clock.</p>`;
+   <p>Read step numbers on each track’s local clock. This guide measures LEN against the pattern pulse. For example, a 1/4 gate spans two local steps at 0.5× or eight at 2×. Check playback on your instrument when using other speeds. Timing offsets use 1/24 of a local step. Negative ticks move the attack earlier and positive ticks move it later.</p>
+   <p><b>Check an individual gate.</b> In GRID RECORDING, press the placed TRIG + NOTE EDIT. Select a note and read LEN. The track default can still show 1/16. Play the pattern to compare lengths because the FUNC + YES preview ignores LEN and TIME. AHD with a fixed AMP HOLD ignores note-off. Choose HOLD = NOTE on a copy to hear the gate control the hold stage. See OS 1.12 §§10.3.1 and 11.7.</p>`;
  }
  function relation(t){
   const p=first(t.i);if(!p)return `<p>${mark(t.i)} · ${t.muted?'Muted':'Unused'} in all exported patterns. There is no active sequence to reconstruct.</p>`;
@@ -161,14 +166,14 @@ function render(song,s,context,parts,{e,tr,table,note}){
   const changed=P.filter(x=>x!==p&&x.tracks[t.i].active&&JSON.stringify(x.tracks[t.i].notes)!==JSON.stringify(ns)).map(x=>x.slot);
   const refSteps=r.timeline.filter(n=>n.position<16).map(n=>visible(n.position+1));
   return `<h3>${mark(t.i)} · ${p.slot}</h3><p>${roles[t.i]} ${e(t.machine)} · ${e(t.presetName||'No source name')}. ${e(t.source)}. Mixer ${r.level??'inherited'}.</p>
-  <p>First bar on the 1× grid starts on ${refSteps.length?'steps '+refSteps.join(', '):'a full bar of rest'}. Across one master pass, ${off} of ${r.timeline.length} attacks fall between quarter-note positions. ${around} The strongest written hit is local step ${strong.step+1} at velocity ${strong.vel} with a gate of ${strong.len} steps. ${strong.ticks?'Its microtiming is '+strong.ticks+' ticks.':'It has no additional microtiming offset.'} ${showRange(ns.map(n=>n.vel))} is the velocity span.</p>
+  <p>First bar on the 1× grid starts on ${refSteps.length?'steps '+refSteps.join(', '):'a full bar of rest'}. Across one master pass, ${off} of ${r.timeline.length} attacks fall between quarter-note positions. ${around} The strongest written hit is local step ${strong.step+1} at velocity ${strong.vel} with a gate of ${gateLabel(strong.len)}. ${strong.ticks?'Its microtiming is '+strong.ticks+' ticks.':'It has no additional microtiming offset.'} ${showRange(ns.map(n=>n.vel))} is the velocity span.</p>
   <p>${t.i>=7?'From '+start.pitches.map(note).join('/')+' to '+end.pitches.map(note).join('/')+', the outer attacks move '+(end.pitches[0]-start.pitches[0])+' semitones. ':''}${lockCount(r)} lock values here. ${changed.length?'Compare the changed notation in '+changed.join(', ')+'.':'No other active slot changes this notation.'}</p>`;
  }
  function notation(t,p){
   const r=p.tracks[t.i];
   if(!r.active)return '';
-  const rows=r.notes.map(n=>[n.step+1,n.pitches.map(note).join(' / '),t.i>=7?n.pitches.map(degree).join(' / '):'—',n.vel,n.len,n.ticks,words(r.locks.flatMap(l=>l.values.filter(x=>x.step===n.step).map(x=>l.name+' '+x.value)),'—')]);
-  return detail(tr(t.i)+' · '+p.slot+' · '+t.name+' · '+clockLabel(r)+' · '+rows.length+' trigs',table(['Local step','Pitches','Degrees','Velocity','Gate','Ticks','Locks'],rows));
+  const rows=r.notes.map(n=>[n.step+1,n.pitches.map(note).join(' / '),t.i>=7?n.pitches.map(degree).join(' / '):'—',n.vel,gateLabel(n.len),n.ticks,words(r.locks.flatMap(l=>l.values.filter(x=>x.step===n.step).map(x=>l.name+' '+x.value)),'—')]);
+  return detail(tr(t.i)+' · '+p.slot+' · '+t.name+' · '+clockLabel(r)+' · '+rows.length+' trigs',table(['Local step','Pitches','Degrees','Velocity','Gate (LEN)','Ticks','Locks'],rows));
  }
  function setting(t,ids){
   return words(t.parameters.filter(x=>ids.includes(x.id)).map(x=>x.name.replace(/ raw| index/g,'')+' '+visible(x.value)),'Check on device');
@@ -291,7 +296,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
   <ol><li>On a copy of ${p.slot}, select ${tr(t.i)} with TRK + TRIG ${t.i+1}. ${e(baseline(t))} ${roles[t.i]} Use the <a href="#track${t.i+1}">complete worksheet</a> for all known settings and their origin. Preserve any unlisted settings.</li>
   <li>On SYN, compare ${e(setting(t,syn))}. ${e(machines[t.machine]||'Check the source.')} Do not translate an unconfirmed enum by ear into a number.</li>
   <li>On FLTR check ${e(t.filter||'the original type')} and ${e(setting(t,[74,75,76,78,79,80,81]))}. On AMP check ${e(setting(t,amp))}. Listen for whether the brightness or the level dies away first.</li>
-  <li>Check FUNC + PAGE · ${e(clockLabel(r))}. Use GRID RECORDING. Start at step ${n.step+1} with ${n.pitches.map(note).join(' + ')}, velocity ${n.vel}, gate ${n.len} sixteenths and offset ${n.ticks} ticks. Copy the remaining <a href="#pattern-${p.k}">events and locks</a>. ${l?'Hold step '+(event.step+1)+' and set '+e(l.name)+' to '+event.value+'. Compare the next unlocked attack.':'Leave the steps free of parameter locks for this part.'} ${e(r.arp.type)}.</li>
+  <li>Check FUNC + PAGE · ${e(clockLabel(r))}. Use GRID RECORDING. Start at step ${n.step+1} with ${n.pitches.map(note).join(' + ')}, velocity ${n.vel}, gate ${gateLabel(n.len)} and offset ${n.ticks} ticks. Copy the remaining <a href="#pattern-${p.k}">events and locks</a>. ${l?'Hold step '+(event.step+1)+' and set '+e(l.name)+' to '+event.value+'. Compare the next unlocked attack.':'Leave the steps free of parameter locks for this part.'} ${e(r.arp.type)}.</li>
   <li>Restore ${e(setting(t,[92,93,94,104]))} and track level ${r.level??'from source'}. Compare in context with ${tr(t.i===0?7:0)} where active. ${links('R27')}</li></ol></article>`;
  }
  function transition(a,b){
@@ -369,18 +374,20 @@ function render(song,s,context,parts,{e,tr,table,note}){
    change=`On the mixer lower T09 from ${r.level} to ${r.level-8}. Keep T01 unchanged.`;
    listen='Does the initial hit become clearer? A competing tail can mask a transient even when the hit itself stays fixed.';
   }else{
-   change=`Hold step ${hit.step+1} and change TRIG velocity from ${hit.vel} to ${newVel}. Keep ${hit.pitches.map(note).join('/')} and the ${hit.len}-step gate.`;
+   change=`Hold step ${hit.step+1} and change TRIG velocity from ${hit.vel} to ${newVel}. Keep ${hit.pitches.map(note).join('/')} and the ${gateLabel(hit.len)} gate.`;
    listen='Compare the prominence of this onset with its neighbors. If little changes, inspect the source velocity response before editing its volume.';
   }
   return `<article id="trials-${t.i}"><h3>${mark(t.i)} · ${p.slot} · ${e(t.machine)}</h3><p>${change} ${listen} ${roles[t.i]} Use FUNC + NO to return to the temporary save made before this trial.</p>${comparisons(t,r)}</article>`;
  }
  const activeMachines=[...new Set(active.map(t=>t.machine))];
  const roleTable=()=>table(['Part','Relationship to the others','Gate range','Velocity range'],active.map(t=>{
-  const n=P.flatMap(p=>p.tracks[t.i].notes);return [tr(t.i),roles[t.i],showRange(n.map(q=>q.len)),showRange(n.map(q=>q.vel))];
+  const n=P.flatMap(p=>p.tracks[t.i].notes),gates=n.map(q=>q.len);
+  const range=n.length?[...new Set([Math.min(...gates),Math.max(...gates)])].map(gateLabel).join(' to '):'—';
+  return [tr(t.i),roles[t.i],range,showRange(n.map(q=>q.vel))];
  }));
  const motion=()=>table(['Part','Source','Resting cutoff','Envelope','LFO 1 speed / multiplier / fade / destination / shape / phase / mode / depth','LFO 2 / 3 depth','Lock values per slot'],active.map(t=>[
   tr(t.i),t.source,visible(val(t,74)),visible(val(t,76)),[1,5,9,13,17,21,25,29].map(id=>visible(val(t,id))).join(' / '),[30,31].map(id=>visible(val(t,id))).join(' / '),P.map(p=>lockCount(p.tracks[t.i])).join(' · ')]));
- const arp=()=>table(['Slot','T13 input','Mode','Speed','Gate','Octaves','Unison'],P.map(p=>{const t=p.tracks[12],a=t.arp;
+ const arp=()=>table(['Slot','T13 input','Mode','Speed','Output N.LEN','Octaves','Unison'],P.map(p=>{const t=p.tracks[12],a=t.arp;
   return [p.slot,a.type,a.mode??'Unknown',a.speed??'—',a.noteLength??'—',a.range??'—',voice(t)];}));
  function arpLesson(){
   const engaged=active.filter(t=>t.arp.active);
@@ -403,7 +410,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
    const pitch=n.pitches.map(x=>note(x)+' ('+(degree(x)==='outside'?'outside':degree(x)=== '—'?'unconfirmed':'degree '+degree(x))+')').join(' + ');
    return `<h4>${mark(t.i)} · ${p.slot}</h4>
     <p>${e(mode)} ${partners.length?'Restore '+partners.join(', ')+' one at a time to hear whether the moving notes hide another attack.':'Hear the space against the rhythm before adding another part.'}</p>
-    <p>At step ${n.step+1} enter ${e(pitch)} against ${e(song.root+' '+(song.harmonyScale?.name||'genre scale'))}. Use one input gate of ${n.len} steps. The source feeds ${a.mode} which sorts pitches ${directions[a.mode]}.
+    <p>At step ${n.step+1} enter ${e(pitch)} against ${e(song.root+' '+(song.harmonyScale?.name||'genre scale'))}. Use one input gate of ${gateLabel(n.len)}. The source feeds ${a.mode} which sorts pitches ${directions[a.mode]}.
     ${rate?'At '+p.bpm+' BPM, SPEED '+a.speed+' places attacks about '+Math.round(15000*rate/p.bpm)+' ms apart.':'Read SPEED on the device.'}
     ${a.noteLength?'N.LEN '+a.noteLength+' applies to each output.':''} ${gap}
     ${a.cycle?'Compare the opening pass with the diagram.':'Uncertain step data, timing or limited input prevents a reliable output diagram.'}</p>`;
@@ -441,14 +448,14 @@ function render(song,s,context,parts,{e,tr,table,note}){
    ${parts.source?detail('Source choices and listening targets for all tracks',parts.source):''}${T.map(program).join('')}`,
  ()=>`${lesson('gates')}${Fig.envelopes(s)}
    ${table(['Track','Filter','Cutoff / resonance / ENV','Filter A D S R','Amplitude shape','Drive'],active.map(t=>{
-    const a=val(t,97),read=ids=>ids.map(id=>visible(val(t,id))).join(' / ');
+    const a=val(t,97),read=ids=>ids.map(id=>id===88&&val(t,id)===127?'NOTE':visible(val(t,id))).join(' / ');
     return [tr(t.i),t.filter||'Verify type',read([74,75,76]),read([78,79,80,81]),a===0?'AHD · '+read([87,88,89]):a===1?'ADSR · '+read([87,89,90,91]):'Check mode',visible(val(t,104))];
    }))}<p>ENV around 64 can leave little envelope sweep. A high resonance setting then emphasizes a more stationary band. Change the amount before deciding whether to lengthen decay. ${links('R27','R337')}</p>`,
  ()=>`${parts.motion}${lesson('motion')}${Fig.modulation(s)}${motion()}
    <p>MOD can vary a destination repeatedly or retrigger a waveform. Speed and multiplier work together. Fade determines when depth becomes audible. Read the waveform, destination and trigger labels on the original sound. Unknown enums, synchronization and unmapped LFO 2/3 settings cannot be reconstructed from depth alone. A bipolar depth of 64 is neutral. On the MOD page, FREE lets the oscillator run and TRIG restarts its cycle on an attack. These are options to check on the device. No route is inferred from a nonzero code. ${links('R27')}</p>`,
  ()=>`<p>${e(style.sequencing.limits)} A written pickup repeats each cycle. It does not imply probability, a retrig or a hardware polymeter. Use the pattern events below to reproduce the placement. The app swing setting is ${song.swing}. Check the panel before translating it to a ratio. ${links('R27')}</p>
    ${clocks()}${Fig.cycles(s)}${Fig.timing(s)}${arp()}${arpLesson()}${lesson('arp')}`,
- ()=>quick?Fig.arrangement(s)+clocks()+arp():`<p>One-based local steps, MIDI C4 = 60, stored gates in sixteenths and signed microtiming in 1/24-step ticks. Events describe input before any arpeggiator. The tables include every active layer, including single notes and chords.</p>`+P.map(p=>{
+ ()=>quick?Fig.arrangement(s)+clocks()+arp():`<p>One-based local steps, MIDI C4 = 60, note lengths in musical units and signed microtiming in 1/24-step ticks. For example, 1.375 × 1/16 extends 37.5% beyond a sixteenth. Events describe input before any arpeggiator. The tables include every active layer, including single notes and chords.</p>`+P.map(p=>{
   const t=p.tracks[hook],meta=song.stylePhrasing?.changes?.[p.k];
   return `<article id="pattern-${p.k}"><h3>${p.slot} · ${e(p.name)} · ${p.loops}×</h3>
   <p>${e(comparison?'Listen for a change of articulation against the reference Groove.':song.sections[p.k].transitionNote||['Establish a pulse.','Locate the repeating figure.','Expose the space between entrances.','Prepare the downbeat.','Check the return of the main phrase.','Clear the foreground.'][p.k])}
@@ -477,7 +484,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
  ];
  const chapters=chosen.map(n=>`<section class="chapter" id="chapter-${n}"><a href="#contents" class="up">Contents ↑</a><span class="kicker">Chapter ${String(n).padStart(2,'0')}</span><h2>${titles[n-1]}</h2>${build[n-1]()}</section>`).join('');
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(title)} · ${format(depth)}</title><style>${css}${Fig.css}</style></head>
- <body><main><header><div class="kicker">Techno Trainwreck · 1.3.3 &nbsp; / &nbsp; Digitone II</div><h1>${e(title)}</h1><p>${format(depth)}</p>
+ <body><main><header><div class="kicker">Techno Trainwreck · 1.3.4 &nbsp; / &nbsp; Digitone II</div><h1>${e(title)}</h1><p>${format(depth)}</p>
  <div class="facts">${[song.bpm+' BPM',song.root+' '+(song.harmonyScale?.name||'tonal center'),song.bars+' bars',song.complexity+'% motion','Seed '+song.seed,active.length+' active tracks'].map(x=>`<b>${e(x)}</b>`).join('')}</div>
  <p>${e(status)}</p></header><nav id="contents"><h2>Contents</h2>
  <div class="toc">${chosen.map(n=>`<a href="#chapter-${n}"><b>${String(n).padStart(2,'0')}</b> ${titles[n-1]}</a>`).join('')}</div>

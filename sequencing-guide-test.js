@@ -102,6 +102,29 @@ assert.deepEqual(kick.clock,{steps:8,speed:.5,master:32,perTrack:true,change:1})
 assert.deepEqual(kick.timeline.map(x=>x.position),[0,8,16,24]);
 assert(independent.html.includes('<td>Per track</td><td>8</td><td>0.5×</td><td>16</td><td>32</td><td>OFF</td><td>2</td>'));
 assert(independent.html.includes('A01 · repeating track cycles'));
+// Two attacks four local steps apart. The same quarter-note gate leaves
+// room at half speed and overlaps the second attack at double speed.
+for(const speed of [.5,2]){
+ const example=structuredClone(song);
+ for(const section of example.sections){
+  section.clocks=Array(16).fill(null);
+  section.clocks[0]={steps:16,speed};
+  section.notes[0][0].len=4;
+ }
+ for(const i of [0,7]){
+  const bytes=example.tracks[i].presetBytes;
+  bytes[28+97*2]=0;
+  bytes[28+88*2]=i?127:4;
+ }
+ const guide=inspect(example).html;
+ const worksheet=i=>guide.split('id="track'+i+'"')[1].split('</section>')[0];
+ assert(worksheet(1).includes('Intervals with a written rest before swing · '+(speed===.5?'1':'0')+' of 1'));
+ assert(worksheet(1).includes('AHD with fixed HOLD 4 ignores note-off'));
+ assert(worksheet(8).includes('AHD with HOLD set to NOTE follows the gate'));
+ assert(guide.includes('velocity 92, gate 1/4 and offset 0 ticks'));
+ assert(guide.includes('<td>dotted 1/8</td>')&&guide.includes('<td>1/32</td>'));
+ assert(guide.includes('TRIG + NOTE EDIT')&&guide.includes('preview ignores LEN'));
+}
 const hidden=inspect(song,{muted:[12]});
 assert.equal(hidden.state.tracks[12].name,'Muted');
 assert(!hidden.html.includes('Rebuild the native arpeggio'));

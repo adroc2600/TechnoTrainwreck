@@ -26,7 +26,28 @@ demo.sections[1].notes[7][2].step=10;
 const s=State.project(demo,{bank:7}), saved=structuredClone(s);
 assert(s.serialized);
 const grid=V.pattern(s,0),motion=V.modulation(s),timing=V.timing(s),comparison=V.comparison(s,1);
-assert(grid.includes('T08 · Step 3 · C3 + G3 · gate 1.375 steps · velocity 109 · timing -3/24 · Filter cutoff 43'));
+assert(grid.includes('T08 · Step 3 · C3 + G3 · gate 1.375 × 1/16 · velocity 109 · timing -3/24 · Filter cutoff 43'));
+// Gate lengths use the master pulse. Drawing them on a local grid
+// changes their width, without changing the stated musical length.
+const timed=structuredClone(s);
+timed.patterns.length=1;
+const bass=timed.patterns[0].tracks[7];
+bass.notes=[{...bass.notes[0],len:4}];
+for(const [speed,gridWidth,rollWidth] of [[.5,94.75,108.5],[2,379,434]]){
+ bass.clock={...bass.clock,perTrack:true,speed};
+ for(const graph of [V.pattern(timed,0),V.lowEnd(timed)]){
+  assert(graph.includes('gate 1/4'));
+  assert(graph.includes('width="'+gridWidth+'"'));
+ }
+ assert(V.roll(timed,7).includes('width="'+rollWidth+'"'));
+}
+// A held note across a page break has a continuation and one onset.
+timed.patterns[0].steps=64;
+bass.clock={...bass.clock,speed:.5,steps:64};
+bass.notes[0].step=31;
+const across=V.pattern(timed,0);
+assert.equal((across.match(/width="23.69" height="4"/g)||[]).length,2);
+assert.equal((across.match(/T08 · Step 32 ·/g)||[]).length,1);
 assert(timing.includes('>109</text>')&&timing.includes('>-3</text>')&&timing.includes('>+2</text>'));
 assert(timing.includes('+12% of step')&&timing.includes('H01'));
 assert(motion.includes('T08 · step 7 · Filter cutoff 43'));

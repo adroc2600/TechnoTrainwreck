@@ -6,26 +6,26 @@ const styles=root.StyleProfiles||(typeof require==='function'?require('./styles'
 const plan=(bass,lead,cycle,turn,goal)=>({bass,lead,cycle,turn,goal});
 const profiles={
  'Acid Techno':plan(null,[.375,.625],3,'lift','Leave the short and linked bass notes exposed. Let a clipped upper reply and a light backbeat pickup mark the turn.'),
- Detroit:plan([.625,1.5],[.5,1.5],3,'lift','Trade syncopated bass and keys against a steady kick. Leave a pocket before each reply.'),
- 'Hard Techno':plan([.375,.75],[.25,.5],4,'rush','Keep the low end clipped under the quarter pulse and accelerate the closed hats into the change.'),
+ Detroit:plan([.625,2],[.75,2],3,'lift','Trade syncopated bass and keys against a steady kick. Leave a pocket before each reply.'),
+ 'Hard Techno':plan([.375,1.25],[.375,.75],4,'rush','Keep the low end clipped under the quarter pulse and accelerate the closed hats into the change.'),
  'Dub Techno':plan([1.5,3],[.5,.75],0,'space','Hold the bass towards the next kick. Leave room after isolated chord stabs for delay repeats.'),
- 'Classic Techno':plan([.625,1],[.5,.875],3,'lift','Alternate short organ cuts with a longer answer and let the backbeat lead into the turn.'),
- 'Hypnotic Techno':plan([.75,1.5],[.375,.75],5,'orbit','Keep the five-note motif stable while a separate percussion pulse moves across the beat.'),
- 'Industrial Techno':plan([.5,.875],[.375,.5],7,'rush','Use short metallic impacts and a seven-step accent cycle around the low pulse.'),
- 'Minimal Techno':plan([.5,1.25],[.25,.5],0,'space','Set two clipped gestures against a quiet gap. Keep the backbeat light and the space audible.'),
- 'Melodic Techno':plan([.875,1.5],[1,3],4,'lift','Let a longer lead note answer a short pickup over the changing bass roots.'),
- 'Ambient Techno':plan([2,4],[2,4],0,'space','Stretch the harmony across the half-time kick and leave the top of the bar sparse.'),
- 'Bleep Techno':plan([1,2.5],[.25,.375],3,'space','Contrast very short high bleeps with low notes that fill the spaces around the kick.'),
- 'Breakbeat Techno':plan([.375,1],[.375,.875],3,'three','Follow the displaced kick with a clipped low reply. Let the hats break away from the backbeat.'),
- 'Deep Techno':plan([1.125,2],[.75,2],0,'space','Give the bass and sustained harmony room to overlap around a sparse three-note response.'),
- 'Electro-Techno':plan([.5,.875],[.375,.75],4,'grid','Fit the octave bass between robotic lead attacks and keep the broken pulse clear.'),
- Hardgroove:plan([.375,.75],[.375,.625],3,'three','Keep the two hand percussion lines interlocked. Answer their accents with a short hat turn.'),
- Schranz:plan([.25,.5],[.25,.375],4,'rush','Keep the driving percussion short, then push a compact hat run into the transition.'),
- 'Tribal Techno':plan([.625,1],[.5,.875],7,'three','Let high and low drums trade positions while a three-part answer cuts across the pulse.'),
- 'Dark Techno':plan([.625,1.25],[.5,1.5],5,'space','Alternate a brief low motif with a held resolution and cut a gap in the upper rhythm.'),
- 'Peak Time Techno':plan([.5,1],[.5,1],4,'rush','Increase the subdivision before the build drops out. Keep the final beat free of attacks.'),
- 'Progressive Techno':plan([1,1.5],[.75,2],3,'lift','Shape the longer motif with held phrase endings and a restrained pickup into the next harmony.'),
- 'Ethereal Techno':plan([1.25,2.5],[1.5,3],0,'space','Let held chords span the pulse while the upper percussion leaves space for their tails.')
+ 'Classic Techno':plan([.625,1.625],[.5,1],3,'lift','Alternate short organ cuts with a longer answer and let the backbeat lead into the turn.'),
+ 'Hypnotic Techno':plan([.75,1.75],[.5,1.25],5,'orbit','Keep the five-note motif stable while a separate percussion pulse moves across the beat.'),
+ 'Industrial Techno':plan([.5,1.25],[.375,.75],7,'rush','Use short metallic impacts and a seven-step accent cycle around the low pulse.'),
+ 'Minimal Techno':plan([.5,1.5],[.25,.625],0,'space','Set two clipped gestures against a quiet gap. Keep the backbeat light and the space audible.'),
+ 'Melodic Techno':plan([1,2.25],[1.25,3],4,'lift','Let a longer lead note answer a short pickup over the changing bass roots.'),
+ 'Ambient Techno':plan([2,4],[2,6],0,'space','Stretch the harmony across the half-time kick and leave the top of the bar sparse.'),
+ 'Bleep Techno':plan([1,2.75],[.25,.5],3,'space','Contrast very short high bleeps with low notes that fill the spaces around the kick.'),
+ 'Breakbeat Techno':plan([.375,1.75],[.5,1.5],3,'three','Follow the displaced kick with a clipped low reply. Let the hats break away from the backbeat.'),
+ 'Deep Techno':plan([1.25,2.5],[1.25,3],0,'space','Give the bass and sustained harmony room to overlap around a sparse three-note response.'),
+ 'Electro-Techno':plan([.5,1.375],[.5,1.25],4,'grid','Fit the octave bass between robotic lead attacks and keep the broken pulse clear.'),
+ Hardgroove:plan([.375,1.25],[.375,.75],3,'three','Keep the two hand percussion lines interlocked. Answer their accents with a short hat turn.'),
+ Schranz:plan([.25,.75],[.25,.5],4,'rush','Keep the driving percussion short, then push a compact hat run into the transition.'),
+ 'Tribal Techno':plan([.625,1.5],[.5,1.25],7,'three','Let high and low drums trade positions while a three-part answer cuts across the pulse.'),
+ 'Dark Techno':plan([.75,1.75],[.625,2],5,'space','Alternate a brief low motif with a held resolution and cut a gap in the upper rhythm.'),
+ 'Peak Time Techno':plan([.5,1.625],[.5,1.5],4,'rush','Increase the subdivision before the build drops out. Keep the final beat free of attacks.'),
+ 'Progressive Techno':plan([1,2.25],[1,2.5],3,'lift','Shape the longer motif with held phrase endings and a restrained pickup into the next harmony.'),
+ 'Ethereal Techno':plan([1.5,2.75],[2,4],0,'space','Let held chords span the pulse while the upper percussion leaves space for their tails.')
 };
 
 const swingTicks=s=>Math.round(s.swing*24/100);
@@ -102,25 +102,65 @@ function articulation(track){
   const x=track.presetBytes?track.presetBytes[28+2*id]:track.recipe?.params?.[id];
   return Number.isInteger(x)&&x>=0&&x<=127?x:undefined;
  };
- const gated=control(97)===1||control(97)===0&&control(88)===127;
- return {slow:gated&&control(87)>=20,tail:gated&&control(91)>=36||control(93)>=60||control(94)>=72};
+ const adsr=control(97)===1,held=control(97)===0&&control(88)===127;
+ // OS 1.12 §11.7. A fixed AHD ignores note-off. An ADSR with zero
+ // sustain cannot be relied on to connect two separated attacks.
+ return {
+  slow:(adsr||held)&&control(87)>=20,
+  sustained:adsr&&control(90)>0||held&&control(89)<127,
+  tail:adsr&&control(91)>=36||control(93)>=60||control(94)>=72
+ };
 }
-function duration(s,p,plan,i,k,j,n,env){
- const strong=j%2===0,open=k===2||k===5;
- const pair=([short,long])=>strong||open?long:short;
+const lyrical=rule=>['theme','progress','depth','veil','air','shadow'].includes(rule);
+// Coarse ADSR targets for fresh scratch voices. Let the pitched center
+// survive a long gate, then leave space for the following attack.
+function phraseEnvelope(genre,i){
+ const rule=styles[genre].rule;
+ if(i===9&&rule==='keys')return {sustain:42,release:9};
+ if(!lyrical(rule))return;
+ if(i===9)return {sustain:44,release:12};
+ if(i===10)return {sustain:52,release:8};
+}
+function duration(s,p,plan,i,k,j,row,env,room,speed,accentLevel){
+ const n=row[j],next=row[j+1],bar=Math.floor(n.step/speed/16);
+ const head=!j||Math.floor(row[j-1].step/speed/16)!==bar;
+ const last=!next||Math.floor(next.step/speed/16)!==bar;
+ const open=k===2||k===5,answer=bar%2===1;
+ const accent=n.vel>=accentLevel||head,resolve=last&&(answer||open||!next);
+ const strong=accent||resolve,rule=p.rule;
+ // Keep transients independent of the melodic phrasing.
  if(i===1)return n.vel<60 ? .25 : .5;
  if(i===2)return n.vel>=76 ? .375 : .25;
- if(i===3)return s.bpm>=145||env.tail ? .5 : strong?1:.75;
- if(i<7)return i===5 ? .3125 : strong ? .5 : .25;
- if(i===7)return p.rule==='echo'&&n.step%8===1?plan.bass[1]:pair(plan.bass);
- if(i===11||i===13)return (p.rule==='air'||open||env.slow)?16:strong?12:8;
- if(i===14)return p.rule==='acid' ? .375 : strong ? .5 : .25;
- if(i===15)return open||env.slow?4:1.5;
- if(p.rule==='acid')return pair(plan.lead);
- const target=i===9&&p.hook!==9?pair([.5,1]):pair(plan.lead);
- if(i===9&&p.rule==='keys'&&k===2)return 3;
- if(env.tail&&!env.slow)return Math.min(target,i===9 ? .625 : 1.5);
+ if(i===3)return s.bpm>=145||env.tail ? .5 : resolve?1.5:accent?1:.75;
+ if(i<7)return i===5 ? .3125 : n.vel>=accentLevel ? .5 : .25;
+ if(i===7){
+  if(rule==='echo'&&n.step%8===1)return plan.bass[1];
+  const [short,long]=plan.bass;
+  // Fill the space after a kick on the answer, leaving pickups short.
+  if(resolve)return long+(long>=1.5 ? .5 : 0);
+  if(accent)return long;
+  return room>=2&&n.vel>=80?(short+long)/2:short;
+ }
+ if(i===11||i===13){
+  const broad=rule==='air'||rule==='veil'||rule==='depth';
+  if(broad&&env.sustained&&(open||answer))return 24;
+  return broad||open||env.slow?16:strong?12:8;
+ }
+ if(i===14)return rule==='acid' ? .375 : strong ? .5 : .25;
+ if(i===15)return open||env.slow?4:resolve?3:1.5;
+ if(rule==='acid')return plan.lead[strong?1:0];
+ // A dub stab leaves its space to the return. Detroit keys can hold
+ // a chord beyond the backbeat when the bass drops out.
+ if(i===9&&rule==='echo')return accent ? .625 : .5;
+ const stab=i===9&&p.hook!==9&&!lyrical(rule);
+ let target=stab?(strong?1:.5):plan.lead[strong?1:0];
+ if(i===9&&rule==='keys'&&k===2)target=resolve?4:3;
+ if(lyrical(rule)){
+  if(resolve)target=Math.max(target,i===9?6:4);
+  else if(i===9&&accent)target=Math.max(target,3);
+ }
  if(env.slow&&target>1)return Math.max(target,2);
+ if(env.tail)return Math.min(target,i===9&&rule!=='keys' ? .625 : 1.5);
  return target;
 }
 
@@ -128,7 +168,7 @@ function duration(s,p,plan,i,k,j,n,env){
 // leaves too little room. Never extend a gate through a pattern boundary.
 function bounded(len,limit){
  const value=Math.min(len,limit);
- const unit=value>=8 ? .5 : value>=4 ? .25 : value>=2 ? .125 : 1/16;
+ const unit=value>=16 ? 1 : value>=8 ? .5 : value>=4 ? .25 : value>=2 ? .125 : 1/16;
  return Math.max(.125,Math.floor(value/unit)*unit);
 }
 function fitGates(s,indices){
@@ -141,19 +181,44 @@ function fitGates(s,indices){
    const rows=section.notes,row=rows?.[i];
    if(!row?.length)continue;
    const blockers=i===7?[...rows[0],...(p.rule==='keys'?rows[9]:[])]:i===9&&p.rule==='keys'?rows[7]:[];
+   const {steps,speed}=section.clocks?.[i]??{steps:s.steps,speed:1};
+   // Modulation studies vary accent strength. Keep their rhythm fixed
+   // by recognizing the foreground's own peaks at every depth.
+   const accentLevel=i===p.hook?Math.max(...row.map(n=>n.vel))-5:i<7?75:90;
+   const ticks=n=>Math.round(n.micro*24)/24;
+   const offset=n=>ticks(n)+(n.step%2?s.swing/100:0);
+   const connect=i===10&&lyrical(p.rule)&&env.sustained&&!env.tail&&speed===1;
+   const arpStarts=(i===9||i===10)&&s.arpInputTrack===12?
+    rows[12].filter(q=>q.pitches.length>1&&q.len>=2):[];
    for(const [j,n] of row.entries()){
-    const delay=n.micro+(n.step%2?s.swing/100:0);
-    let room=Math.min(section.clocks?.[i]?.steps??s.steps,row[j+1]?.step??s.steps)-n.step;
+    // Local spacing and timing offsets become pattern sixteenths.
+    const next=row[j+1];
+    const delay=Math.max(0,offset(n));
+    const end=next?next.step+Math.min(0,ticks(next)):steps;
+    let room=(end-n.step-delay)/speed;
     if(i===7)room-=.125;
-    for(const b of blockers)if(b.step>n.step)room=Math.min(room,b.step-n.step-.125);
-    let target=duration(s,p,plan,i,k,j,n,env);
+    for(const b of blockers)if(b.step>n.step)room=Math.min(room,b.step+Math.min(0,ticks(b))-n.step-delay-.125);
+    let target=duration(s,p,plan,i,k,j,row,env,room,speed,accentLevel);
+    // Link the first pitch change of an answering bar. A brief overlap
+    // joins two single pitches without forcing a portamento or play mode.
+    const bar=Math.floor(n.step/16);
+    if(connect&&next&&(bar%2||k===2)&&(!j||row[j-1].step<bar*16)&&
+       next.step<(bar+1)*16&&next.step-n.step<=4&&
+       n.pitches.length===1&&next.pitches.length===1&&n.pitches[0]!==next.pitches[0]){
+     const gap=next.step+offset(next)-n.step-offset(n);
+     room=target=Math.min(steps-n.step-delay,gap+(gap>=3.75 ? .25 : .125));
+    }
+    // Leave a gap for a programmed T13 chord, even on a legato turn.
+    // A later source swap rechecks the arp against these final gates.
+    for(const q of arpStarts)if(q.step>n.step)
+     room=Math.min(room,q.step+Math.min(0,ticks(q))-n.step-delay-.125);
     if(i===7){
      const turn=rows[p.hook].some(x=>x.step===n.step+1)||
       Math.floor(n.step/16)!==Math.floor((row[j+1]?.step??s.steps)/16);
      if(turn)target=Math.max(.25,target-p.phrasing.gateTrim/16);
      if(env.tail)target=Math.max(.25,target-.25);
     }
-    n.len=bounded(target,room-Math.max(0,delay)+Math.min(0,row[j+1]?.micro||0));
+    n.len=bounded(target,room);
    }
   }
   const row=s.sections[1]?.notes?.[i]?.length?s.sections[1].notes[i]:s.sections.find(sec=>sec.notes?.[i]?.length)?.notes[i];
@@ -204,7 +269,7 @@ function shape(s,p){
  }
  return fitGates(s,s.tracks.keys());
 }
-const api={profiles,shape,fitGates,writtenOffset};
+const api={profiles,shape,fitGates,writtenOffset,phraseEnvelope};
 root.Rhythms=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

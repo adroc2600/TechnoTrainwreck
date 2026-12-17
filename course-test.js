@@ -5,6 +5,7 @@ const {design,plan}=require('./study-fixture'), State=require('./song-state'),Re
 const {example,status}=require('./study-samples'),Profiles=require('./Resources/styles');
 const Sources=require('./Resources/sources'),Lessons=require('./Resources/techniques');
 const {titles}=require('./course');
+const {gateLabel}=require('./native');
 const track=i=>'T'+String(i+1).padStart(2,'0');
 const row=cells=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
 const chapter=(html,i)=>html.split('id="chapter-'+i+'"')[1]?.split('<section class="chapter"')[0]||'';
@@ -41,7 +42,7 @@ function check(song,depth,context={}){
    const p=s.patterns.find(p=>p.k===1&&p.tracks[t.i].active)||s.patterns.find(p=>p.tracks[t.i].active);
    const x=p.tracks[t.i].notes[0];
    assert(lab.includes(t.machine)&&lab.includes(p.slot)&&lab.includes('step '+(x.step+1)+' with '));
-   assert(lab.includes('velocity '+x.vel+', gate '+x.len+' sixteenths and offset '+x.ticks+' ticks'));
+   assert(lab.includes('velocity '+x.vel+', gate '+gateLabel(x.len)+' and offset '+x.ticks+' ticks'));
    const part=chapter(html,10).split('id="track'+(t.i+1)+'"')[1].split('</section>')[0];
    assert(part.includes(t.source));
    for(const z of t.parameters.filter(x=>x.changed||x.generated))assert(part.includes('<td>'+z.name.replace(/ raw/g,'')+'</td><td>'+Number(z.value.toFixed(5))+'</td>'));

@@ -19,8 +19,21 @@ function templateCheck(p,song){validate(p);check(dv(p).getUint16(99348)===0,'Tem
 // outgoing names only. Never mask differences in verification or alter presets in storage.
 function canonicalNames(p){validate(p);const fields=[88788,89096,...Array.from({length:16},(_,i)=>89148+i*359+12)];for(const start of fields){const end=start+16;let j=start;for(;j<end&&p[j]!==0;j++)if(p[j]>=97&&p[j]<=122)p[j]-=32;if(start>=89148&&j<end)p.fill(0,j,end);}return p}
 function putName(p,offset,s){p.fill(0,offset,offset+16);p.set(new TextEncoder().encode(s.replace(/[^ -~]/g,'').slice(0,16)),offset)}
+// Durations are in pattern sixteenths. A faster track moves the starts
+// closer together, while each note still carries an explicit LEN code.
 const LEN=Array.from({length:127},(_,i)=>i<=14?(i+2)/16:(1+(i-14)%16/16)*2**Math.floor((i-14)/16));
 function lengthCode(steps){let best=0;for(let i=1;i<127;i++)if(Math.abs(LEN[i]-steps)<Math.abs(LEN[best]-steps))best=i;return best}
+const gateSteps=steps=>LEN[lengthCode(steps)];
+function gateLabel(steps){
+ const length=gateSteps(steps);
+ if(length>=16&&length%16===0)return length===16?'1 bar':length/16+' bars';
+ for(let base=.125;base<=16;base*=2){
+  const division='1/'+(16/base);
+  if(length===base)return division;
+  if(length===base*1.5)return 'dotted '+division;
+ }
+ return length+' × 1/16';
+}
 function nameOf(p){return new TextDecoder().decode(p.slice(88788,88804)).split('\0')[0]}
 function appGeneratedName(name){return /^(?:TTW|TF) /i.test(name)}
 function patternName(song,section){const codes={'Detroit':'DETR','Hard Techno':'HARD','Dub Techno':'DUB','Classic Techno':'CLAS','Hypnotic Techno':'HYPN','Industrial Techno':'INDU','Minimal Techno':'MINI','Melodic Techno':'MELO','Acid Techno':'ACID','Ambient Techno':'AMBI','Bleep Techno':'BLEE','Breakbeat Techno':'BRKB','Deep Techno':'DEEP','Electro-Techno':'ELEC','Hardgroove':'HGRV','Schranz':'SCHR','Tribal Techno':'TRIB','Dark Techno':'DARK','Peak Time Techno':'PEAK','Progressive Techno':'PROG','Ethereal Techno':'ETHR'};const scene=song.sections[section].name.toUpperCase().replace('BREAKDOWN','BREAK');return ('TTW '+(codes[song.genre]||'TECH')+' '+scene).slice(0,16)}
@@ -172,5 +185,5 @@ class Device{constructor(input,output){this.input=input;this.output=output;this.
  async identity(){const call=async(op)=>{let id=this.id++;return this.request(api(id,op),r=>{if(r.length<8||![240,0,32,60,16,0].every((x,i)=>r[i]===x)||r.at(-1)!==247)return;let b=unpack(r.slice(6,-1));if(b[2]*256+b[3]===id&&b[4]===op+128)return b.slice(5)})};let d=await call(1);check(d[0]===43,'Connected device is not a Digitone II');let ver=await call(2),[build,version]=new TextDecoder().decode(ver).split('\0');return {build,version}}
  async read(slot){return this.request(frame(0x60,slot),r=>{if(r[0]===240&&r[4]===21&&r[6]===80&&r[9]===slot)return {raw:r,payload:parse(r,slot)}})}
  async write(slot,payload,{fast=false}={}){check(this.output.state==='connected','Device disconnected');this.output.send(frame(0x50,slot,payload));let back=null,lastError=null;for(const delay of (fast?[600,1800,2000]:[1800,1200,2000])){await new Promise(r=>setTimeout(r,delay));try{back=await this.read(slot);if(verify(payload,back.payload))return back;lastError=Error('Read-back differs at '+bank(slot)+' after repeated read-only checks; stopped')}catch(e){lastError=e}if(this.input.state!=='connected'||this.output.state!=='connected')break}const e=Error(lastError?.message||'Unable to verify '+bank(slot));if(back)e.readback=back;throw e}}
-root.ForgeNative={clock,keyboard,keyboardPlan,speeds,appGeneratedName,patternName,activeTracks,sharedRumble,validVoice,readVoice,planLocks,FX,RUMBLE_FX,applyRumbleFX,applyGenreFX,destinationSlots,programChange,canonicalNames,pack,unpack,frame,parse,validate,build,verify,bank,hasNotes,nameOf,templateCheck,lengthCode,Device,SC,normalizeSidechain,applySidechain,readSidechain,readCompressor,knownFirmware,firmwareLayout};if(typeof module!=='undefined')module.exports=root.ForgeNative;
+root.ForgeNative={clock,keyboard,keyboardPlan,speeds,appGeneratedName,patternName,activeTracks,sharedRumble,validVoice,readVoice,planLocks,FX,RUMBLE_FX,applyRumbleFX,applyGenreFX,destinationSlots,programChange,canonicalNames,pack,unpack,frame,parse,validate,build,verify,bank,hasNotes,nameOf,templateCheck,lengthCode,gateSteps,gateLabel,Device,SC,normalizeSidechain,applySidechain,readSidechain,readCompressor,knownFirmware,firmwareLayout};if(typeof module!=='undefined')module.exports=root.ForgeNative;
 })(typeof window!=='undefined'?window:globalThis);

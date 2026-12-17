@@ -31,9 +31,68 @@ function render(reset=false){
  $('saveDetroitComparison').hidden=!(song.genre==='Detroit'&&song.genreCore?.detroit&&song.designMethod==='native-seeded'&&keys.melodicDesign?.filterLock&&!keys.keptSound&&!keys.presetMigration&&!song.detroitComparison);
  $('saveAcidComparison').hidden=!(song.genre==='Acid Techno'&&song.designMethod==='native-seeded'&&song.tracks[7].acidVoice&&!song.acidComparison);
  $('key').textContent=song.root+(song.harmonyScale?' '+song.harmonyScale.name:'');$('steps').textContent=song.steps;$('count').textContent=song.tracks.reduce((n,t,i)=>n+F.sectionNotes(song,i,selectedSection).reduce((a,b)=>a+b.pitches.length,0),0);let sec=Math.round(song.sections.reduce((n,s)=>n+s.loops,0)*song.bars*240/song.bpm);$('duration').textContent=`${Math.floor(sec/60)}:${String(Math.round(sec%60)).padStart(2,'0')}`;$('seed').textContent=song.seed; if($('musicalDirection'))$('musicalDirection').textContent=song.composition?.variation?.style||'—';if(reset){$('view').replaceChildren();for(let i=0;i<song.bars;i++)$('view').add(new Option('Bar '+(i+1),i));if(song.bars>1)$('view').add(new Option('All bars','all'));$('view').value=song.bars<=4&&song.bars>1?'all':'0'}$('arr').replaceChildren();song.sections.forEach((s,i)=>{let b=document.createElement('button');b.textContent='ABCDEFGH'[Number($('destinationBank')?.value||0)]+String(i+1).padStart(2,'0')+' · '+s.name+' · '+s.loops+'×';b.classList.toggle('selected',selectedSection===i);b.onclick=()=>{if(playing)stop();selectedSection=selectedSection===i?null:i;render()};$('arr').append(b)});drawGrid();if($('detail'))showParams(selectedTrack);window.ForgeRecipeUI?.render(song,[...muted]);buttons();window.forgeNativeDirty?.()}
-function drawGrid(){let grid=$('grid'),v=$('view').value,first=v==='all'?0:+v*16,n=v==='all'?song.steps:16;grid.replaceChildren();grid.style.gridTemplateColumns=`168px repeat(${n},minmax(8px,1fr))`;let h=document.createElement('div');h.textContent='TRACK / MACHINE';h.className='sub';grid.append(h);for(let j=0;j<n;j++){let d=document.createElement('div');d.className='rowlabel';d.textContent=j%4===0?first+j+1:'';grid.append(d)}song.tracks.forEach((t,i)=>{const clock=song.sections[selectedSection]?.clocks?.[i];let line=document.createElement('div');line.className='track';let m=document.createElement('button');m.textContent=muted.has(i)?'M✓':'M';m.onclick=()=>{if(playing)stop();muted.has(i)?muted.delete(i):muted.add(i);drawGrid();if($('detail'))showParams(selectedTrack);window.forgeNativeDirty?.()};let b=document.createElement('button');b.className='name';b.textContent=`${String(i+1).padStart(2,'0')} ${displayRole(i)}`;let sm=document.createElement('small');sm.textContent=t.unused?'Unused':t.machine+(t.presetName?' · '+t.presetName:' · planned');if(clock)sm.textContent=clock.steps+' steps · '+clock.speed+'× · '+sm.textContent;sm.title=sm.textContent;b.append(sm);b.onclick=()=>{if($('detail'))showParams(i);const d=document.querySelector('#recipeList details[data-track="'+i+'"]');if(d){d.open=true;d.scrollIntoView({block:'nearest',behavior:'smooth'})}};line.append(m,b);grid.append(line);for(let j=0;j<n;j++){let ns=F.sectionNotes(song,i,selectedSection),s=first+j,nt=ns.find(x=>x.step===s),cell=document.createElement('button');cell.className='step'+(nt&&(selectedSection===null||song.sections[selectedSection].tracks.includes(i))&&!muted.has(i)?' hit':'')+(nt?.pitches.length>1&&(selectedSection===null||song.sections[selectedSection].tracks.includes(i))&&!muted.has(i)?' chord':'')+(s%16===0?' bar':'')+(muted.has(i)||selectedSection!==null&&!song.sections[selectedSection].tracks.includes(i)?' muted':'');cell.dataset.step=s;cell.dataset.track=i;
- if(clock&&s>=clock.steps){cell.disabled=true;cell.classList.add('muted');cell.title='Outside the local cycle';grid.append(cell);continue}
- cell.title=`T${i+1} / step ${s+1}${nt?' / MIDI '+nt.pitches.join(',')+' / vel '+nt.vel+' / gate '+nt.len+' steps / micro '+Math.round(nt.micro*24)+' ticks':''}`;cell.setAttribute('aria-label',cell.title);cell.onclick=()=>{if(t.unused)return status('Choose a sound for this unused track first.',true);if(playing)stop();if(song.sections[1]?.notes&&(selectedSection===null||!song.sections[selectedSection].tracks.includes(i)))return status("Select a section and an active track to edit its actual notes.",true);if(nt)ns.splice(ns.indexOf(nt),1);else{let template=ns[0]||{pitches:[60+([7,9,10,11,12,13].includes(i)?F.roots.indexOf(song.root):0)],vel:85,len:.65,micro:0};ns.push({...template,step:s,pitches:[...template.pitches]});ns.sort((a,b)=>a.step-b.step)}render()};grid.append(cell)}})}
+// LEN is a pattern duration. A faster local clock fits more cells under
+// the same gate. Draw a continuation when the onset is on a previous page.
+function drawGates(notes,cells,first,clock){
+ const limit=Math.min(first+cells.length,clock?.steps??song.steps);
+ let upperEnd=0;
+ for(const nt of notes.slice().sort((a,b)=>a.step-b.step)){
+  if(!Number.isInteger(nt.step)||nt.step<0||nt.step>=limit)continue;
+  const len=window.ForgeNative.gateSteps(nt.len);
+  const start=Math.max(first,nt.step),end=nt.step+len*(clock?.speed??1);
+  const span=Math.min(limit,end)-start;
+  if(span<=0)continue;
+  const cell=cells[start-first],gate=document.createElement('span');
+  gate.className='gate'+(nt.pitches.length>1?' poly':'')+(nt.step<first?' carry':'')+(end>limit?' clipped':'');
+  // A second lane keeps an overlapping legato note distinct from the first.
+  if(start<upperEnd)gate.classList.add('lower');
+  else upperEnd=end;
+  gate.setAttribute('aria-hidden','true');
+  gate.dataset.cells=span;
+  gate.style.setProperty('--cells',span);
+  gate.style.setProperty('--room',limit-start);
+  cell.append(gate);
+  if(nt.step<first){
+   cell.title+=' / held from step '+(nt.step+1)+' / LEN '+window.ForgeNative.gateLabel(len);
+   cell.setAttribute('aria-label',cell.title);
+  }else cell.dataset.gate=len;
+ }
+}
+function drawGrid(){
+ const grid=$('grid'),v=$('view').value,first=v==='all'?0:+v*16,n=v==='all'?song.steps:16;
+ grid.replaceChildren();
+ grid.style.gridTemplateColumns=`168px repeat(${n},minmax(8px,1fr))`;
+ const h=document.createElement('div');
+ h.textContent='TRACK / MACHINE';h.className='sub';grid.append(h);
+ for(let j=0;j<n;j++){
+  const d=document.createElement('div');
+  d.className='rowlabel';d.textContent=j%4===0?first+j+1:'';grid.append(d);
+ }
+ song.tracks.forEach((t,i)=>{
+  const section=song.sections[selectedSection],clock=section?.clocks?.[i];
+  let line=document.createElement('div');line.className='track';let m=document.createElement('button');m.textContent=muted.has(i)?'M✓':'M';m.onclick=()=>{if(playing)stop();muted.has(i)?muted.delete(i):muted.add(i);drawGrid();if($('detail'))showParams(selectedTrack);window.forgeNativeDirty?.()};let b=document.createElement('button');b.className='name';b.textContent=`${String(i+1).padStart(2,'0')} ${displayRole(i)}`;let sm=document.createElement('small');sm.textContent=t.unused?'Unused':t.machine+(t.presetName?' · '+t.presetName:' · planned');if(clock)sm.textContent=clock.steps+' steps · '+clock.speed+'× · '+sm.textContent;sm.title=sm.textContent;b.append(sm);b.onclick=()=>{if($('detail'))showParams(i);const d=document.querySelector('#recipeList details[data-track="'+i+'"]');if(d){d.open=true;d.scrollIntoView({block:'nearest',behavior:'smooth'})}};line.append(m,b);grid.append(line);
+  const active=!t.unused&&!muted.has(i)&&(!section||section.tracks.includes(i));
+  const ns=F.sectionNotes(song,i,selectedSection),cells=[];
+  for(let j=0;j<n;j++){
+   const s=first+j,nt=ns.find(x=>x.step===s),cell=document.createElement('button');
+   cell.dataset.step=s;cell.dataset.track=i;
+   cell.className='step'+(active&&nt?' hit':'')+(active&&nt?.pitches.length>1?' chord':'')+
+    (s%16===0?' bar':'')+(active?'':' muted');
+   grid.append(cell);cells.push(cell);
+   cell.title=trackLabel(i)+' / step '+(s+1);
+   if(clock&&s>=clock.steps){
+    cell.disabled=true;cell.classList.add('muted');cell.title+=' / outside the local cycle';
+    cell.setAttribute('aria-label',cell.title);continue;
+   }
+   if(!active)cell.title+=' / '+(t.unused?'unused':muted.has(i)?'muted':'inactive');
+   if(nt)cell.title+=' / MIDI '+nt.pitches.join(',')+' / vel '+nt.vel+
+    ' / LEN '+window.ForgeNative.gateLabel(nt.len)+' / micro '+Math.round(nt.micro*24)+' ticks';
+   cell.setAttribute('aria-label',cell.title);
+   cell.onclick=()=>{if(t.unused)return status('Choose a sound for this unused track first.',true);if(playing)stop();if(song.sections[1]?.notes&&(selectedSection===null||!song.sections[selectedSection].tracks.includes(i)))return status("Select a section and an active track to edit its actual notes.",true);if(nt)ns.splice(ns.indexOf(nt),1);else{let template=ns[0]||{pitches:[60+([7,9,10,11,12,13].includes(i)?F.roots.indexOf(song.root):0)],vel:85,len:.65,micro:0};ns.push({...template,step:s,pitches:[...template.pitches]});ns.sort((a,b)=>a.step-b.step)}render()};
+  }
+  if(active)drawGates(ns,cells,first,clock);
+ });
+}
 function showParams(i){selectedTrack=i;let t=song.tracks[i];$('detailtitle').textContent=`T${i+1} ${displayRole(i)} / ${t.machine}${t.presetName?' · '+t.presetName:' — legacy live CCs'}`;$('params').replaceChildren();if(song.preservePresetSounds&&t.presetBytes){let info=document.createElement('p');
  const sections=song.sections.map((sec,k)=>({sec,k})).filter(({k})=>selectedSection===null||selectedSection===k);
  const active=sections.filter(({k})=>window.ForgeNative.activeTracks(song,k,[...muted]).has(i));

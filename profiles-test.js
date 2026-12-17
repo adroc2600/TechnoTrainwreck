@@ -143,7 +143,7 @@ function checkStructure(s){
    const count=n.pitches.length*(s.tracks[i].voiceUnison?.enabled?2:1);
    const clock=sec.clocks?.[i]||{speed:1,steps:s.steps};
    for(let position=n.step;position<s.steps*clock.speed;position+=clock.steps)
-    events.push([position/clock.speed,count],[(position+n.len)/clock.speed,-count]);
+    events.push([position/clock.speed,count],[position/clock.speed+n.len,-count]);
   }
   let live=0;
   for(const [,v] of events.sort((a,b)=>a[0]-b[0]||a[1]-b[1]))maxGates=Math.max(maxGates,live+=v);

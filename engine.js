@@ -292,12 +292,17 @@ function timedNotes(song,i,section){
   for(const n of ns){
    if(n.step>=steps)throw Error('Trig outside local track length');
    if(start+n.step<song.steps*speed)result.push({...n,step:(start+n.step)/speed,
-    at:(start+n.step+(n.step%2?song.swing/100:0)+n.micro)/speed,len:n.len/speed});
+    // SYXGRID H147 (emulator): only grid placement scales with track
+    // speed. LEN stays in pattern sixteenths. Hardware check pending.
+    at:(start+n.step+(n.step%2?song.swing/100:0)+n.micro)/speed});
   }
  }
  return result;
 }
-function events(song,section=null,muted=[],mod=true,cycle=0){let events=[], active=section!==null&&section!==undefined?song.sections[section].tracks:null;const add=(t,data)=>events.push({t,data});song.tracks.forEach((tr,i)=>{if(muted.includes(i)||active&&!active.includes(i))return;let ch=i, prior=new Map();for(const note of [...timedNotes(song,i,section)].sort((a,b)=>a.step-b.step)){let t=Math.max(0,note.at??note.step+(note.step%2?song.swing/100:0)+note.micro);let end=Math.min(song.steps-.015,t+note.len);if(end<=t)continue; if(mod&&tr.mod&&note.step%2===0){let v=clamp(tr.cc[16]+Math.sin(note.step/song.steps*Math.PI*2+tr.phase+cycle*.43)*tr.mod);add(t,[0xb0+ch,16,v]);}for(const p of note.pitches){let old=prior.get(p);if(old&&old.t>=t)old.t=Math.max(0,t-.001);add(t,[0x90+ch,p,note.vel]);let off={t:end,data:[0x80+ch,p,0]};events.push(off);prior.set(p,off);}}});return events;}
+function events(song,section=null,muted=[],mod=true,cycle=0){
+ const native=root.ForgeNative||(typeof require==='function'?require('./native'):null);
+ const gate=native?.gateSteps??(steps=>steps);
+ let events=[], active=section!==null&&section!==undefined?song.sections[section].tracks:null;const add=(t,data)=>events.push({t,data});song.tracks.forEach((tr,i)=>{if(muted.includes(i)||active&&!active.includes(i))return;let ch=i, prior=new Map();for(const note of [...timedNotes(song,i,section)].sort((a,b)=>a.step-b.step)){let t=Math.max(0,note.at??note.step+(note.step%2?song.swing/100:0)+note.micro);let end=Math.min(song.steps-.015,t+gate(note.len));if(end<=t)continue; if(mod&&tr.mod&&note.step%2===0){let v=clamp(tr.cc[16]+Math.sin(note.step/song.steps*Math.PI*2+tr.phase+cycle*.43)*tr.mod);add(t,[0xb0+ch,16,v]);}for(const p of note.pitches){let old=prior.get(p);if(old&&old.t>=t)old.t=Math.max(0,t-.001);add(t,[0x90+ch,p,note.vel]);let off={t:end,data:[0x80+ch,p,0]};events.push(off);prior.set(p,off);}}});return events;}
 // Stable time sorting; note-offs before ons at an identical timestamp.
 function ordered(song,section,muted,mod,cycle){return events(song,section,muted,mod,cycle).sort((a,b)=>a.t-b.t||((a.data[0]&240)===128?0:1)-((b.data[0]&240)===128?0:1));}
 function midi(song,arranged=false,includeCC=false){const u32=x=>[(x>>>24)&255,(x>>>16)&255,(x>>>8)&255,x&255],u16=x=>[(x>>>8)&255,x&255],txt=s=>Array.from(new TextEncoder().encode(s)),vlq=x=>{let a=[x&127];while(x>>=7)a.unshift((x&127)|128);return a;};const chunk=(id,b)=>[...txt(id),...u32(b.length),...b], tempo=Math.round(60000000/song.bpm), ppq=480, ticks=120, end=[0xff,0x2f,0];let out=[...chunk('MThd',[...u16(1),...u16(17),...u16(ppq)]),...chunk('MTrk',[0,0xff,0x51,3,(tempo>>16)&255,(tempo>>8)&255,tempo&255,0,0xff,0x58,4,4,2,24,8,0,...end])];let es=[], offset=0, cycle=0;const blocks=arranged?song.sections.map((s,i)=>[i,s.loops]):[[song.sections[1]?.notes?1:null,1]];for(const [section,loops] of blocks)for(let l=0;l<loops;l++){for(const e of ordered(song,section,[],includeCC,cycle++))es.push({...e,t:e.t+offset});offset+=song.steps;}
