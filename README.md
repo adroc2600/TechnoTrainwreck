@@ -1,8 +1,22 @@
-# Techno Trainwreck 1.3.1
+# Techno Trainwreck 1.3.2
 
 **Every disaster is a learning opportunity.**
 
 Extract **TechnoTrainWreck.zip** with its complete folder structure. Keep the **Resources** folder beside the scripts. Open **index.html** in desktop Chrome or Edge. You can generate and study a draft offline. Leave automatic upload off while exploring. Native sounds need a compatible source and device operations require your consent. See [the hardware warning](#important-hardware-warning) before connecting.
+
+## New in 1.3.2
+
+**Keyboard Setup follows the current song on native upload.** For example, choose F♯ and Natural minor, then generate. The six patterns will use ROOT F♯ and SCALE Aeolian (Minor). If the keyboard octave is 5, look for F♯5. The original octave, mode, chord memory and independent per-track or per-pattern choices in CONFIG stay intact. An existing pattern on the instrument only changes when you upload to it. A saved song with the resolved key can be uploaded again without regenerating.
+
+| Song scale | Native upload |
+| --- | --- |
+| Natural minor, Major | Set ROOT and SCALE to the song key. The device names the scales Aeolian (Minor) and Ionian (Major). |
+| Dorian, Phrygian, Mixolydian, Chromatic | Set ROOT and the matching SCALE. |
+| Remaining app scales | Set ROOT and retain the destination SCALE. The scale is written into the notes, but the native scale code lacks independent measurements. |
+
+For live input, press **FUNC + KEYBOARD**. Use encoder F for ROOT and G for SCALE. Hold FUNC for CONFIG to check which settings apply per track. The app displays the panel name for scales that need manual selection. For Minor sixth pentatonic, use Chromatic and follow the written pitches. Keyboard Setup affects note entry. Changing a dropdown alone leaves the current composition intact, and keeping a sequence preserves its key.
+
+**Inspect selected bank** reads the stored keyboard settings for each pattern. The HTML guide distinguishes local encoding from a matched upload snapshot. The app leaves both settings intact for older songs without a usable key. Hardware listening and verification on your unit remain pending.
 
 ## New in 1.3.1
 
@@ -11,8 +25,6 @@ Selecting **From Scratch** starts sound preparation immediately. One ordinary bl
 ## New in 1.3.0
 
 Choose **Root note** and **Musical scale**, then click **Generate new song**. Auto picks a seeded root and weights scales by genre. The 15 choices include Chromatic, Phrygian dominant, whole-half Diminished and Minor sixth pentatonic. Generated bass, chords, lead, atmosphere, T13 and drone share the pitch collection. Drums keep their own tuning. Keeping a sequence also keeps the existing key so new parts fit around it.
-
-**Playing along on the Digitone II.** The pitches are written into the notes. Keyboard ROOT, SCALE and their per-pattern or per-track scope have no confirmed native field mapping here, so the app leaves those controls alone. To match them by hand, press **FUNC + KEYBOARD**, hold **FUNC** to check the scope, then set ROOT and SCALE for the relevant pattern or tracks. The guide gives the corresponding panel name where available. Minor sixth pentatonic is an app choice without a direct keyboard match. See the [Digitone II manual](https://www.elektron.se/support-downloads/digitone-ii), §8.5.2 and Appendix E.
 
 ### Listen for the rhythm
 
@@ -148,7 +160,7 @@ Library selection now searches a wider set of role-appropriate candidates, prefe
 
 An unofficial, experimental techno generator and educational sound-design lab for the Elektron Digitone II (DT2).
 
-**Current version:** 1.3.1 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
+**Current version:** 1.3.2 · **Platform:** desktop Chromium-based browser (optional macOS launcher) · **Status:** experimental, AI-assisted development
 
 > Bad techno is not necessarily a bad lesson. The goal is to learn how to make techno, not to have an algorithm make good techno for you.
 
@@ -166,7 +178,7 @@ The harmony implementation is now bundled into `engine.js`, eliminating a separa
 
 ## 1.0.4 — Harmony & native performance
 
-- New compositions choose a seeded, genre-compatible scale (natural minor, Dorian, Phrygian, Locrian, harmonic minor or Mixolydian). All pitched tracks share the selected scale; the dedicated acid bass retains its root, fifth, octave and slide logic. The app displays the key and scale. Keyboard setup and Chord Memory slots are not rewritten; set the matching scale manually for live playing.
+- New compositions choose a seeded, genre-compatible scale (natural minor, Dorian, Phrygian, Locrian, harmonic minor or Mixolydian). All pitched tracks share the selected scale; the dedicated acid bass retains its root, fifth, octave and slide logic. The app displays the key and scale. As of 1.3.2 the app also sets supported Keyboard Setup fields. Chord Memory remains unchanged.
 - Chord events vary between diatonic triads, sevenths, suspended, fifth/open and add9 voicings, with inversions where appropriate. The HTML guide identifies the actual notes, chord families, reasons, and relevant scale degrees, and includes practical ARP/unison exercises.
 - In generated mode, selected active T13 Arpeggio tracks receive native ARP settings with held chord trigs, a randomized UP/DOWN/CYCL direction and 1/8 or 1/16 rate. Other tracks retain their normal rhythms. Single-note lead/pluck/drone tracks may receive two-voice unison with modest spread; at most one newly selected track per song to limit voice stealing. Bass, rumble, drums and the acid voice do not receive generated unison. ARP and unison are not forced into every genre or seed.
 - Existing presets are not rewritten. Normal preset-mode uploads use dynamic allocation and unison off unless retained via a sound lock. Newly captured kits retain mapped allocation/unison/spread; older captures can inherit destination voice settings. Sound rerolls preserve the written key, chords, trigs and arrangement, with kept ARP/unison settings preserved. On an arp-input track, switching to a preset without ARP may make the same input sound as a held chord. Browser MIDI preview/export represents input trigs rather than the hardware ARP output.
@@ -337,7 +349,7 @@ Double-click `Launch.command` (requires Python 3), or run this in the app folder
 bash Launch.command
 ```
 
-The launcher opens <http://localhost:8781/?v=1.3.1>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
+The launcher opens <http://localhost:8781/?v=1.3.2>. Leave Terminal open and press Control-C to stop it. Alternatively run `python3 server.py 8781` and open <http://localhost:8781/>. The server binds only to the loopback interface.
 
 ### Option C — GitHub Pages (no installation for visitors)
 
@@ -425,6 +437,8 @@ The following resources informed parts of the design; this is not a claim that e
 - [Andrew M. Olney — Computational Thinking through Modular Sound Synthesis](https://olney.ai/ct-modular-book/)
 - [Attack Magazine — Dark Techno Rumble](https://www.attackmagazine.com/technique/beat-dissected/dark-techno-rumble/)
 - [Attack Magazine — The Theory of Techno Parallel Chord Stabs](https://www.attackmagazine.com/technique/tutorials/the-theory-of-techno-parallel-chord-stabs/)
+- [DNX hardware measurements, Keyboard Setup §3.6](https://github.com/NoiseAndMatter/DNX/blob/main/docs/dn2-pattern-format.md#36-per-track-keyboard-setup--decoded-on-hardware-2026-09-06)
+- [SYXGRID Keyboard Setup measurements, MAP1 and H37](https://github.com/xrcstrecords/syxgrid-digitone-ii/blob/52b018fdf9fbc54a457ea7017241a96af6b6ea30/sysex-visualiser.html#L6983-L7001) and [CONFIG scope experiments H43 and H45](https://github.com/xrcstrecords/syxgrid-digitone-ii/blob/52b018fdf9fbc54a457ea7017241a96af6b6ea30/sysex-visualiser.html#L7182-L7194)
 - [SYXGRID Digitone II community mapping](https://github.com/xrcstrecords/syxgrid-digitone-ii/blob/main/sysexmap/SYSEXMAP.md)
 - [Digitone SysEx Toolkit per-track timing validation](https://github.com/emnyeca/digitone-syx-toolkit/blob/main/docs/hardware-validation/per-track-scale-mode-native-sysex-validation-2026-05.md)
 
@@ -452,6 +466,7 @@ Developers can use Node.js to run the regression tests in a source checkout. The
 ```bash
 node rhythm-test.js
 node key-clock-test.js
+node keyboard-test.js
 node initializer-test.js
 node automatic-scratch-test.js --matrix
 node sequencing-guide-test.js

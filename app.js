@@ -5,11 +5,19 @@ for(const note of F.roots)$('rootNote').add(new Option(note,note));
 for(const mode of Object.keys(window.ForgeHarmony.modes))$('musicalScale').add(new Option(mode,mode));
 const displayRole=i=>window.SongState.role(song,i,[...muted]);
 function keyStatus(){
- const h=song?.harmonyScale;
- if(!h)return;
- const panel=h.panel?'Keyboard reference · '+song.root+' / '+h.panel:'Application scale · enter notes chromatically';
- $('scaleStatus').textContent=panel+'. Check ROOT and SCALE on the instrument. Sequence locks keep the current key.';
+ const h=song?.harmonyScale,el=$('scaleStatus');
+ if(!h){el.textContent='No stored scale. Upload keeps the destination keyboard settings.';return;}
+ const plan=window.ForgeNative.keyboardPlan(song);
+ const action=!plan.root?'Upload keeps the destination keyboard settings.':
+  plan.scale?'Upload sets keyboard ROOT '+plan.root+' and SCALE '+plan.scale+'. Octave stays unchanged.':
+  'Upload sets ROOT '+plan.root+' and keeps the current keyboard SCALE. '+
+   (h.panel?'For live input, use FUNC + KEYBOARD and set SCALE to '+h.panel+'.':'Use Chromatic for live input.');
+ const pending=$('rootNote').value!==(song.keySelection?.root||'auto')||
+  $('musicalScale').value!==(song.keySelection?.scale||'auto');
+ el.textContent='Current song · '+song.root+' '+h.name+'. '+action+
+  (pending?' New selections apply on Generate. Locked sequences keep the current key.':'');
 }
+$('rootNote').onchange=$('musicalScale').onchange=keyStatus;
 function generate(){stop();window.forgeResetSoundKeeps?.();song=F.generate({root:$('rootNote').value,scale:$('musicalScale').value,genre:$('genre').value,bpm:+$('bpm').value,bars:+$('bars').value,complexity:+$('complexity').value,swing:+$('swing').value,seed:crypto.getRandomValues(new Uint32Array(1))[0]});if(window.forgeReadSidechain)song.sidechain=window.forgeReadSidechain();let auto=window.forgeAutoAssign?.();muted.clear();selectedSection=song.sections[1]?.notes?1:null;render(true);if(auto===false)return;status(auto===true?(song.soundSource==='procedural'?'Original patches and machine assignments generated. Upload native patterns to apply them.':song.designMethod==='native-seeded'?'Native-seeded techno patches generated. Upload current song to apply them.':'Existing preset kit selected. Upload native patterns to apply the machines and presets.'):'New song generated.')} $('generate').onclick=generate;
 const trackLabel=i=>'T'+String(i+1).padStart(2,'0');
 function render(reset=false){

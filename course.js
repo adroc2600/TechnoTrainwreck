@@ -417,7 +417,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
  const build=[
  ()=>`${parts.intro}<p>Label listening suggestions · ${e(style.labels)}. Compare releases across years before treating the boundaries as fixed. ${links(style.sources)}</p>
    <p><b>For this study</b> · ${e(style.rhythm)} ${e(style.transition)} ${e(style.mix)}</p><aside>${e(style.failure)} ${e(style.evidence)}</aside>`,
- ()=>`${info}${palette()}${quick?`<p>Written key · ${e(s.key.root+' '+(s.key.name||'genre scale'))}. Check native ROOT and SCALE separately under FUNC + KEYBOARD.</p>`:parts.overview}
+ ()=>`${info}${palette()}${quick?`<p>Written key · ${e(s.key.root+' '+(s.key.name||'genre scale'))}. ${s.key.keyboardPlan.root?'Native upload sets ROOT '+e(s.key.keyboardPlan.root)+(s.key.keyboardPlan.scale?' and SCALE '+e(s.key.keyboardPlan.scale)+'.':' and retains the destination SCALE. Check FUNC + KEYBOARD for live input.'):'Native upload keeps the destination keyboard settings.'}</p>`:parts.overview}
    <p>Four quarter-note beats per bar, sixteen steps at 1×. ${P.length} pattern slots and ${active.length} tracks with written input. Machines in use · ${e(words(activeMachines))}. ${comparison?'This is a matched Groove comparison. Keep levels constant across slots.':'Use the pattern names and repeats below as a performance plan.'}</p>
    <p>${song.bpm} BPM sits ${song.bpm>=style.range[0]&&song.bpm<=style.range[1]?'within':'outside'} the working range ${style.range.join('–')} BPM. A sixteenth takes about ${Math.round(15000/song.bpm)} ms. Check whether the shortest repeated gesture has time to separate. ${e(style.harmony)}</p>
    ${patterns()}${quick?'':parts.focus}`,
@@ -477,7 +477,7 @@ function render(song,s,context,parts,{e,tr,table,note}){
  ];
  const chapters=chosen.map(n=>`<section class="chapter" id="chapter-${n}"><a href="#contents" class="up">Contents ↑</a><span class="kicker">Chapter ${String(n).padStart(2,'0')}</span><h2>${titles[n-1]}</h2>${build[n-1]()}</section>`).join('');
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(title)} · ${format(depth)}</title><style>${css}${Fig.css}</style></head>
- <body><main><header><div class="kicker">Techno Trainwreck · 1.3.1 &nbsp; / &nbsp; Digitone II</div><h1>${e(title)}</h1><p>${format(depth)}</p>
+ <body><main><header><div class="kicker">Techno Trainwreck · 1.3.2 &nbsp; / &nbsp; Digitone II</div><h1>${e(title)}</h1><p>${format(depth)}</p>
  <div class="facts">${[song.bpm+' BPM',song.root+' '+(song.harmonyScale?.name||'tonal center'),song.bars+' bars',song.complexity+'% motion','Seed '+song.seed,active.length+' active tracks'].map(x=>`<b>${e(x)}</b>`).join('')}</div>
  <p>${e(status)}</p></header><nav id="contents"><h2>Contents</h2>
  <div class="toc">${chosen.map(n=>`<a href="#chapter-${n}"><b>${String(n).padStart(2,'0')}</b> ${titles[n-1]}</a>`).join('')}</div>

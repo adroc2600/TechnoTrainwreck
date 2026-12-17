@@ -77,8 +77,53 @@ function clock(p,i){
  check(p[88813]<=1&&speed&&steps>=1&&steps<=128,'Unknown track length or speed');
  return {steps,speed,master,perTrack,change:perTrack?v.getUint16(88810):null};
 }
-// Keyboard CONFIG (§8.5.2) has a separate scope and no verified dump IDs.
-function keyboard(){return {root:null,scale:null,perTrack:null};}
+// Keyboard Setup, separate from sequencer clocks. DNX §3.6 and the
+// SYXGRID MAP1, H37, H43 and H45 measurements (see GENRE-RESEARCH.md).
+// Only device-observed SCALE codes. Appendix E order alone is insufficient.
+const keyboardScales=new Map([
+ ['Chromatic',255],['Major',0],['Dorian',1],['Phrygian',2],['Mixolydian',4],['Natural minor',5]
+]);
+const keyboardNames=new Map([[255,'Chromatic'],[0,'Ionian (Major)'],[1,'Dorian'],[2,'Phrygian'],
+ [3,'Lydian'],[4,'Mixolydian'],[5,'Aeolian (Minor)']]);
+const roots=()=> (root.Forge||require('./engine')).roots;
+function keyboardCodes(song){
+ const h=song.harmonyScale,tonic=roots().indexOf(song.root);
+ const notes=h&&(root.ForgeHarmony||require('./harmony')).modes[h.name]?.notes;
+ // Old and imported songs may lack a resolved key. Never take byte codes,
+ // panel labels or pending controls from a song file as native settings.
+ if(tonic<0||!notes||!Array.isArray(h.notes)||h.notes.length!==notes.length||
+    !notes.every((n,i)=>n===h.notes[i]))return {};
+ return {tonic,code:keyboardScales.get(h.name)};
+}
+function keyboardLabels(tonic,code){
+ return {root:roots()[tonic]??null,scale:keyboardNames.get(code)??null};
+}
+function keyboardPlan(song){
+ const {tonic,code}=keyboardCodes(song);
+ return keyboardLabels(tonic,code);
+}
+function keyboardFields(p,i){
+ const track=4+1187*i,rootPerTrack=!!(p[88821]&2),scalePerTrack=!!(p[88821]&4);
+ return {rootPerTrack,scalePerTrack,rootOffset:rootPerTrack?track+1172:88819,
+  scaleOffset:scalePerTrack?track+1170:88817};
+}
+function keyboard(p,i){
+ validate(p);
+ check(Number.isInteger(i)&&i>=0&&i<16,'Unknown keyboard track');
+ const {rootPerTrack,scalePerTrack,rootOffset,scaleOffset}=keyboardFields(p,i);
+ return {...keyboardLabels(p[rootOffset],p[scaleOffset]),rootPerTrack,scalePerTrack};
+}
+function setKeyboard(p,song){
+ const {tonic,code}=keyboardCodes(song);
+ if(tonic===undefined)return;
+ // A destination can scope ROOT and SCALE independently. Edit only its
+ // effective values. Keep CONFIG, hidden copies, MODE and octave intact.
+ for(let i=0;i<16;i++){
+  const {rootOffset,scaleOffset,rootPerTrack,scalePerTrack}=keyboardFields(p,i);
+  if(i===0||rootPerTrack)p[rootOffset]=tonic;
+  if(code!==undefined&&(i===0||scalePerTrack))p[scaleOffset]=code;
+ }
+}
 function setClocks(p,song,s){
  const v=dv(p),perTrack=!!s.clocks?.some(Boolean);
  v.setUint16(88808,song.steps);
@@ -91,7 +136,7 @@ function setClocks(p,song,s){
   if(perTrack)p[o+1167]=speeds.indexOf(speed);
  }
 }
-function build(target,template,song,section,slot,muted=[]){validate(target);templateCheck(template,song);check(dv(target).getUint32(0)===dv(template).getUint32(0),'Template and destination versions differ');check(target[88816]===slot,'Target kit index differs from its slot; refusing shared kit');const p=Uint8Array.from(target),v=dv(p);p.set(template.slice(K),K);const s=song.sections[section],active=activeTracks(song,section,muted);putName(p,88788,patternName(song,section));putName(p,K+8,patternName(song,section));v.setUint32(88804,song.bpm*120);p[88812]=song.swing;setClocks(p,song,s);
+function build(target,template,song,section,slot,muted=[]){validate(target);templateCheck(template,song);check(dv(target).getUint32(0)===dv(template).getUint32(0),'Template and destination versions differ');check(target[88816]===slot,'Target kit index differs from its slot; refusing shared kit');const p=Uint8Array.from(target),v=dv(p);p.set(template.slice(K),K);const s=song.sections[section],active=activeTracks(song,section,muted);putName(p,88788,patternName(song,section));putName(p,K+8,patternName(song,section));v.setUint32(88804,song.bpm*120);p[88812]=song.swing;setClocks(p,song,s);setKeyboard(p,song);
 p.fill(255,T,L);for(let j=L;j<88788;j+=258){p.fill(0,j,j+258);p[j]=p[j+1]=255}
 let main=[],extra=[],lane=0;for(let i=0;i<16;i++){let o=4+i*1187,tr=song.tracks[i],notes=s.notes?.[i]||tr.notes;for(let j=0;j<128;j++)v.setUint16(o+j*2,j%2?16:0);p.fill(255,o+256,o+1152);p[o+1168]=100; // keep unmeasured defaults
 if(!active.has(i))continue;let seen=new Set();for(const n of notes){check(Number.isInteger(n.step)&&n.step>=0&&n.step<v.getUint16(o+1164)&&!seen.has(n.step),'Invalid or duplicate trig');seen.add(n.step);check(n.pitches.length>=1&&n.pitches.length<=4&&new Set(n.pitches).size===n.pitches.length,'Invalid chord');v.setUint16(o+n.step*2,n.step%2?0x0391:0x0381);n.pitches.forEach((pitch,j)=>{check(Number.isInteger(pitch)&&pitch>=0&&pitch<=127,'Invalid pitch');(j?extra:main).push([i,n.step,pitch,clamp(Math.round(n.vel),1,127),lengthCode(n.len),clamp(Math.round(n.micro*24),-23,23)&255])})}
@@ -127,5 +172,5 @@ class Device{constructor(input,output){this.input=input;this.output=output;this.
  async identity(){const call=async(op)=>{let id=this.id++;return this.request(api(id,op),r=>{if(r.length<8||![240,0,32,60,16,0].every((x,i)=>r[i]===x)||r.at(-1)!==247)return;let b=unpack(r.slice(6,-1));if(b[2]*256+b[3]===id&&b[4]===op+128)return b.slice(5)})};let d=await call(1);check(d[0]===43,'Connected device is not a Digitone II');let ver=await call(2),[build,version]=new TextDecoder().decode(ver).split('\0');return {build,version}}
  async read(slot){return this.request(frame(0x60,slot),r=>{if(r[0]===240&&r[4]===21&&r[6]===80&&r[9]===slot)return {raw:r,payload:parse(r,slot)}})}
  async write(slot,payload,{fast=false}={}){check(this.output.state==='connected','Device disconnected');this.output.send(frame(0x50,slot,payload));let back=null,lastError=null;for(const delay of (fast?[600,1800,2000]:[1800,1200,2000])){await new Promise(r=>setTimeout(r,delay));try{back=await this.read(slot);if(verify(payload,back.payload))return back;lastError=Error('Read-back differs at '+bank(slot)+' after repeated read-only checks; stopped')}catch(e){lastError=e}if(this.input.state!=='connected'||this.output.state!=='connected')break}const e=Error(lastError?.message||'Unable to verify '+bank(slot));if(back)e.readback=back;throw e}}
-root.ForgeNative={clock,keyboard,speeds,appGeneratedName,patternName,activeTracks,sharedRumble,validVoice,readVoice,planLocks,FX,RUMBLE_FX,applyRumbleFX,applyGenreFX,destinationSlots,programChange,canonicalNames,pack,unpack,frame,parse,validate,build,verify,bank,hasNotes,nameOf,templateCheck,lengthCode,Device,SC,normalizeSidechain,applySidechain,readSidechain,readCompressor,knownFirmware,firmwareLayout};if(typeof module!=='undefined')module.exports=root.ForgeNative;
+root.ForgeNative={clock,keyboard,keyboardPlan,speeds,appGeneratedName,patternName,activeTracks,sharedRumble,validVoice,readVoice,planLocks,FX,RUMBLE_FX,applyRumbleFX,applyGenreFX,destinationSlots,programChange,canonicalNames,pack,unpack,frame,parse,validate,build,verify,bank,hasNotes,nameOf,templateCheck,lengthCode,Device,SC,normalizeSidechain,applySidechain,readSidechain,readCompressor,knownFirmware,firmwareLayout};if(typeof module!=='undefined')module.exports=root.ForgeNative;
 })(typeof window!=='undefined'?window:globalThis);

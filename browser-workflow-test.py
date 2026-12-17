@@ -17,7 +17,9 @@ let out={id:'out',name:'Digitone II',state:'connected',open:async()=>{},send:()=
 Object.defineProperty(navigator,'requestMIDIAccess',{value:async()=>({inputs:new Map([['in',inp]]),outputs:new Map([['out',out]])})});
 Object.defineProperty(window,'showDirectoryPicker',{value:async()=>({name:'test backup',getFileHandle:async(name)=>({createWritable:async()=>({write:async b=>mock.files.set(name,new Uint8Array(b)),close:async()=>{}}),getFile:async()=>({arrayBuffer:async()=>mock.files.get(name).slice().buffer})})})});
 ForgeNative.Device.prototype.identity=async()=>({version:'1.12',build:'0062'});
-ForgeNative.Device.prototype.read=async function(slot){mock.reads++;let b=mock.patterns.get(slot);if(!b){b=new Uint8Array(99840);let v=new DataView(b.buffer);v.setUint32(0,4);v.setUint32(89088,0xbeefbace);v.setUint32(89092,4);b[88816]=slot;b.fill(255,18996,68148);for(let j=68148;j<88788;j+=258)b[j]=b[j+1]=255;if(window.fixture)for(let i=0;i<16;i++)b.set(fixture[(slot*16+i)%fixture.length],89148+i*359)}return {payload:b.slice(),raw:ForgeNative.frame(80,slot,b)}};
+ForgeNative.Device.prototype.read=async function(slot){mock.reads++;let b=mock.patterns.get(slot);if(!b){b=new Uint8Array(99840);let v=new DataView(b.buffer);v.setUint32(0,4);v.setUint32(89088,0xbeefbace);v.setUint32(89092,4);b[88816]=slot;b[88817]=255;b[88821]=[1,2,4,7,0,6][slot%6];
+for(let i=0;i<16;i++)b.set([5,255,0,0],4+1187*i+1169);
+b.fill(255,18996,68148);for(let j=68148;j<88788;j+=258)b[j]=b[j+1]=255;if(window.fixture)for(let i=0;i<16;i++)b.set(fixture[(slot*16+i)%fixture.length],89148+i*359)}return {payload:b.slice(),raw:ForgeNative.frame(80,slot,b)}};
 ForgeNative.Device.prototype.write=async function(slot,b){if(mock.fail)throw Error("Simulated read-back failure");mock.writes++;mock.patterns.set(slot,b.slice());return this.read(slot)};
 '''
     html=html.replace(f'<script src="{src}"></script>', '<script>'+code.replace('</script>','<\\/script>')+'</script>')
@@ -53,14 +55,34 @@ with sync_playwright() as pw:
   if cached:
    assert page.evaluate('mock.reads')==0
    assert page.evaluate('song.tracks.every(t=>t.presetBytes && t.presetVersion===3)')
+   page.locator('#rootNote').select_option('F♯')
+   page.locator('#musicalScale').select_option('Natural minor')
+   assert 'New selections apply on Generate' in page.locator('#scaleStatus').inner_text()
+   assert page.evaluate('mock.writes===0')
    assert page.locator('#nativeBeta,#nativeConsent').count()==0;assert not page.locator('#quickUpload').is_disabled();assert not page.locator('#autoGuide').is_checked();page.locator('#nativeAuto').check()
    page.locator('#generate').click();page.wait_for_function('mock.writes===6 && !document.querySelector("#generate").disabled',timeout=90000)
+   assert 'Upload sets keyboard ROOT F♯ and SCALE Aeolian (Minor)' in page.locator('#scaleStatus').inner_text()
+   assert 'Keyboard read-back · ROOT F♯ · SCALE Aeolian (Minor)' in page.locator('#operationStatus').inner_text()
+   assert page.evaluate('''[...mock.patterns].every(([slot,p])=>{
+     const mask=[1,2,4,7,0,6][slot];
+     return p[88821]===mask && Array.from({length:16},(_,i)=>4+1187*i).every(o=>
+       p[mask&2?o+1172:88819]===6 && p[mask&4?o+1170:88817]===5 && p[o+1169]===5)
+   })''')
+   page.locator('#inspectBank').evaluate('el=>el.click()')
+   page.wait_for_function("document.querySelector('#bankAudit').textContent.includes('EXACT MATCH') && !document.querySelector('#generate').disabled")
+   assert page.locator('#bankAudit').text_content().count('ROOT F♯ · SCALE Aeolian (Minor)')==6
+   assert page.evaluate('mock.writes===6')
+   page.locator('#musicalScale').select_option('Harmonic minor')
+   assert 'Current song · F♯ Natural minor' in page.locator('#scaleStatus').inner_text()
    seed=page.locator('#seed').inner_text();assert page.locator('#nativeAuto').is_checked()
    before=page.evaluate('mock.reads');page.locator('#soundSource').select_option('library');assert page.evaluate('mock.reads')==before
    page.wait_for_function("document.querySelector('#autoScanState').textContent.includes('cached; no scan')")
    page.locator('#generate').click();page.wait_for_function('mock.writes===12 && !document.querySelector("#generate").disabled',timeout=90000)
    assert page.locator('#seed').inner_text()!=seed;assert page.locator('#nativeAuto').is_checked();assert len(dialogs)==0
    assert page.evaluate("song.designMethod==='preserved-techno'")
+   assert 'keeps the current keyboard SCALE' in page.locator('#scaleStatus').inner_text()
+   assert page.evaluate("song.harmonyScale.name==='Harmonic minor' && [...mock.patterns.values()].every(p=>ForgeNative.keyboard(p,7).scale==='Aeolian (Minor)')")
+   print('F♯ Aeolian keyboard verified in six simulated slots. Unmeasured SCALE retained.',flush=True)
    before=page.evaluate('mock.reads');page.locator('#soundSource').select_option('designed');assert page.evaluate('mock.reads')==before
    assert 'Ready to upload' in page.locator('#uploadReady').inner_text()
    assert page.evaluate('ForgeNative.readSidechain(mock.patterns.get(1)).tracks')==list(range(7,16))

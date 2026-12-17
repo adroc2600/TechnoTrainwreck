@@ -179,28 +179,33 @@ function harmonyChapter(song,state){
    note(end)+(end%12===pc?' ends on the tonic':' leaves the phrase open against the tonic')]);
  }
 
- const keyboards=[];
+ const keyboards=[],plan=state.key.keyboardPlan;
  for(const p of patterns){
+  if(!p.tracks[0].keyboard)continue;
   const groups=new Map();
+  const scope=perTrack=>perTrack==null?'Destination':perTrack?'Per track':'Per pattern';
   for(const t of p.tracks){
    const k=t.keyboard;
-   const label=JSON.stringify([typeof k?.root==='string'?k.root:'Check',typeof k?.scale==='string'?k.scale:'Check',
-    k?.perTrack==null?'Check':k.perTrack?'Per track':'Per pattern']);
+   const unknown=p.matched?'Unmapped':'Retained';
+   const label=JSON.stringify([k.root??unknown,scope(k.rootPerTrack),k.scale??unknown,scope(k.scalePerTrack)]);
    if(!groups.has(label))groups.set(label,[]);
    groups.get(label).push(tr(t.i));
   }
-  for(const [label,parts] of groups)keyboards.push([p.slot,parts.length===16?'All tracks':parts.join(' '),...JSON.parse(label)]);
+  for(const [label,parts] of groups)keyboards.push([p.slot,parts.length===16?'All tracks':parts.join(' '),
+   ...JSON.parse(label),p.matched?'Matched read-back':'Local encoding']);
  }
- const hasKeyboard=keyboards.some(row=>row[2]!=='Check'||row[3]!=='Check');
+ const setup=!plan.root?'The saved key is incomplete. Upload retains the destination keyboard settings.':
+  plan.scale?'Native upload sets ROOT '+plan.root+' and SCALE '+plan.scale+'.':
+  'Native upload sets ROOT '+plan.root+'. This scale has no confirmed native code. The destination SCALE is retained.';
  const keyText=key?`Root selection · ${key.root??'retained'}. Scale selection · ${key.scale??'retained'}. ${key.why||''}`:'The saved key supplies the pitch reference.';
  return `<section id="harmony"><h2>Harmony and performance / scales, chords, arpeggiators &amp; unison</h2>
  <p><b>${e(song.root+' '+(H?.name||'genre scale'))}</b> — ${e(names.join(' · '))}. ${e(keyText)} ${e(H?.why||'')}</p>
  <h3>Keyboard setup</h3>
- ${hasKeyboard?table(['Slot','Tracks','Decoded ROOT','Decoded SCALE','Scope'],keyboards):'<p>Native ROOT and SCALE are unconfirmed. The selected key describes the written notes. Check the stored keyboard settings on the device.</p>'}
- <p>The sequencer stores each input pitch separately. Changing the keyboard layout affects how you enter the next notes.
- On the Digitone II, press FUNC + KEYBOARD and hold FUNC for CONFIG. Check whether ROOT and SCALE apply per track or per pattern.
- ${state.key.panel?'For manual entry match ROOT '+e(song.root)+' and SCALE '+e(state.key.panel)+'.':'An exact panel scale has not been confirmed for this selection. In chromatic mode use the pitches below.'}
- This study uses MIDI 60 = C4. Check octave labels on your device.</p>
+ <p>${e(setup)} ROOT and SCALE follow their independent CONFIG settings. Each track keeps its keyboard octave and mode.</p>
+ ${keyboards.length?table(['Slot','Tracks','ROOT','ROOT scope','SCALE','SCALE scope','Source'],keyboards):'<p>Draft only. Keyboard settings have not been serialized.</p>'}
+ <p>To play along, press FUNC + KEYBOARD. Hold FUNC for CONFIG to check the scope for each setting.
+ ${state.key.panel?'The panel reference is ROOT '+e(song.root)+' and SCALE '+e(state.key.panel)+'.':'Use Chromatic and follow the pitches below for this application scale.'}
+ Keyboard settings control new input. The sequencer stores the pitches separately. This guide calls MIDI 60 C4. The Digitone II calls it C5.</p>
  ${table(['Degree','Pitch class','Semitones from tonic','Distance to next degree'],scale.map((x,j)=>[j+1,names[j],x,(scale[j+1]??12)-x]))}
  ${outside.length?`<p>Written notes outside the selected scale · ${e(outside.join(' / '))}. Check each against the following attack. A chromatic neighbor may add tension. The pitches alone cannot establish intent.</p>`:''}
  <h3>Motifs and harmonic movement</h3>

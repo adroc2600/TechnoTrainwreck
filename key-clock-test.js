@@ -59,7 +59,9 @@ for(const [j,genre] of genres.entries()){
     assert.equal(t.clock.speed,local?.speed??1);
     assert.equal(t.clock.master,s.steps);
     if(t.clock.perTrack)assert.equal(t.clock.change,1);
-    assert.equal(t.keyboard.root,null);assert.equal(t.keyboard.scale,null);
+    assert.equal(t.keyboard.root,root);
+    assert.equal(t.keyboard.scale,['Major','Dorian','Phrygian','Mixolydian','Natural minor','Chromatic'].includes(scale)?s.harmonyScale.panel:null);
+    assert.equal(t.keyboard.rootPerTrack,null);assert.equal(t.keyboard.scalePerTrack,null);
     if(local)clocks.add(local.speed===1?'polymeter':local.speed);
     if(t.active){
      assert(t.notes.every(n=>n.step<t.clock.steps));
@@ -113,8 +115,8 @@ const planned=State.project(fresh);
 assert(!planned.serialized);
 assert(planned.patterns.some(p=>p.tracks.some(t=>t.clock.speed===.5)));
 assert.equal(fresh.root,'F');assert.equal(fresh.harmonyScale.name,'Major');
-// Independently exercise all seven codes on both supported layouts. The
-// keyboard fields are unknown, so switching scale must not change the header.
+// Exercise all seven clock rates independently of Keyboard Setup. Preserve
+// the destination header apart from the two measured pattern key fields.
 for(const v of [2,3]){
  const s=A.design('Detroit',29,75,{library:A.pool(v)});
  const target=new Uint8Array(99840),d=new DataView(target.buffer);
@@ -126,7 +128,11 @@ for(const v of [2,3]){
  const build=()=>N.build(target,template,s,0,0),wire=build();
  assert.deepEqual(N.parse(N.frame(80,0,wire),0),wire);
  assert.equal(wire[88813],1);
- assert.deepEqual([...wire.slice(88817,88830)],Array(13).fill(73));
+ const header=Array(13).fill(73);
+ header[2]=F.roots.indexOf(s.root);
+ const code={Dorian:1,'Natural minor':5,Mixolydian:4,Major:0}[s.harmonyScale.name];
+ if(code!=null)header[0]=code;
+ assert.deepEqual([...wire.slice(88817,88830)],header);
  for(let i=0;i<16;i++){
   assert.equal(wire[1171+i*1187],i%7);
   assert.equal(N.clock(wire,i).speed,speeds[i%7]);

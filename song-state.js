@@ -277,7 +277,7 @@ function project(song,context={}){
  const drafting=song.tracks.every(t=>t.presetBytes||t.soundOrigin?.kind==='unused'||
   (soundOrigin(t)?.root==='scratch'&&t.recipe));
  check(count===16||drafting||(count===0&&!song.tracks.some(t=>t.soundOrigin)),'incomplete native kit');
- const serialized=count===16;
+ const serialized=count===16,keyboardPlan=N.keyboardPlan(song);
  const layout=serialized?B.preset(song.tracks[0].presetBytes).version+1:null;
  if(serialized)check([3,4].includes(layout),'unsupported kit format');
  else warnings.push('Draft only. The sequencer uses projected timing. Some or all sound records still need initialization.');
@@ -318,6 +318,13 @@ function project(song,context={}){
    const perTrack=!!s.clocks?.some(Boolean);
    const clock=p?N.clock(p,i):{master:steps,steps,speed:1,perTrack,change:perTrack?1:null,...s.clocks?.[i]};
    const keyboard=p?N.keyboard(p,i):null;
+   // A local projection uses an empty scratch destination. Its zero bytes
+   // cannot tell us what CONFIG or an untouched SCALE will be on hardware.
+   if(keyboard&&!matched){
+    keyboard.rootPerTrack=keyboard.scalePerTrack=null;
+    if(!keyboardPlan.root)keyboard.root=null;
+    if(!keyboardPlan.scale)keyboard.scale=null;
+   }
    return {i,active:active.has(i),level:levels[i],notes,locks,clock,keyboard,voice:voice(t,p,i,matched)};
   });
   if(p)decodeSequence(p,tracks,steps);
@@ -332,7 +339,7 @@ function project(song,context={}){
  });
  const tracks=song.tracks.map((t,i)=>describe(t,i,song,context,patterns,records?.[i],muted));
  const key={root:song.root,name:song.harmonyScale?.name,notes:song.harmonyScale?.notes||[],
-  panel:song.harmonyScale?.panel??null};
+  panel:song.harmonyScale?.panel??null,keyboardPlan};
  return {serialized,bank,muted,warnings,tracks,patterns,key};
 }
 root.SongState={project,gate,parameters,arp,role,timeline,soundOrigin};

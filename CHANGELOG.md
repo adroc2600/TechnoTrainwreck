@@ -1,5 +1,12 @@
 # Techno Trainwreck changelog
 
+## 1.3.2 · 16 December 2026
+
+- Fixed native uploads leaving Keyboard Setup at C5 CHRO when the song uses a different key. All six slots now use the resolved root and a measured scale code for Major, Dorian, Phrygian, Mixolydian, Natural minor and Chromatic.
+- Other scales keep the destination SCALE with a manual input hint. Each destination keeps its ROOT and SCALE scope, mode and octave. The keyboard update leaves pitches, clocks, presets and chord memory intact.
+- The UI distinguishes the current key from pending choices. Read-back, bank inspection and the guide identify keyboard settings and inherited values.
+- Added independent scope, key, guide and simulated WebKit upload regressions. Physical confirmation is pending.
+
 ## 1.3.1 · 16 December 2026
 
 - Selecting From Scratch now checks compatible records immediately and leaves advanced tools closed. Reconnection can finish an offline scratch draft without regenerating the music.

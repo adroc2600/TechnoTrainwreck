@@ -66,7 +66,34 @@ assert.equal((cycles.match(/Step 1 · G4 \+ C4 \+ D♯4/g)||[]).length,2);
 assert.equal(r.clock.speed,1);
 assert.equal(r.clock.steps,32);
 assert(html.includes('G4 → D♯4 → C4'));
-assert(html.includes('Native ROOT and SCALE are unconfirmed.'));
+assert(html.includes('Native upload sets ROOT C and SCALE Dorian.'));
+assert(html.includes('<td>C</td><td>Destination</td><td>Dorian</td><td>Destination</td><td>Local encoding</td>'));
+assert(!html.includes('Matched read-back'));
+const N=require('./native');
+const example=structuredClone(song);
+example.root='F♯';example.harmonyScale=require('./harmony').choose('Detroit',29,'Natural minor');
+example.keySelection={root:'F♯',scale:'Natural minor'};
+function matchedGuide(s){
+ const expectedBank=new Map();
+ for(const slot of [0,1]){
+  const target=new Uint8Array(99840),d=new DataView(target.buffer);
+  d.setUint32(0,4);d.setUint32(89088,0xbeefbace);d.setUint32(89092,4);
+  target.set([slot,255,0,0,0,slot?4:2],88816);
+  for(let i=0;i<16;i++)target[1174+i*1187]=255;
+  const wire=N.build(target,B.makeKit(target,s),s,slot,slot);
+  expectedBank.set(slot,N.parse(N.frame(80,slot,wire),slot));
+ }
+ return inspect(s,{verifiedSlots:['A01','A02'],expectedBank}).html;
+}
+const matched=matchedGuide(example);
+assert(matched.includes('<td>F♯</td><td>Per track</td><td>Aeolian (Minor)</td><td>Per pattern</td><td>Matched read-back</td>'));
+assert(matched.includes('<td>F♯</td><td>Per pattern</td><td>Aeolian (Minor)</td><td>Per track</td><td>Matched read-back</td>'));
+example.harmonyScale=require('./harmony').choose('Detroit',29,'Harmonic minor');
+example.keySelection.scale='Harmonic minor';
+const retained=matchedGuide(example);
+assert(retained.includes('The destination SCALE is retained.'));
+assert(retained.includes('<td>Chromatic</td><td>Per track</td><td>Matched read-back</td>'));
+assert(inspect(example).html.includes('<td>Retained</td><td>Destination</td><td>Local encoding</td>'));
 const timed=structuredClone(song);
 timed.sections[0].clocks=Array(16).fill(null);
 timed.sections[0].clocks[0]={steps:8,speed:.5};

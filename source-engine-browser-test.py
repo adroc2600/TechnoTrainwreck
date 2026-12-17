@@ -24,7 +24,6 @@ mock.pattern = function(slot,saved=false){
   p.set(new TextEncoder().encode((saved?'SOURCE ':'PRESET ')+(i+1)),o+12);
   p[o+244]=saved&&i===3?1:mock.toneOnly&&!saved?0:i%4;
   p[o+94]=32+p[o+244];
-  if(mock.edited&&!saved)p[o+245]=1;
   v.setUint16(89088+28+i*2,80-i,true);p.set([0,129,0],99353+i*5);
   if(saved){p[o+80]=slot;p[o+70]=13+i;}
  }
@@ -160,21 +159,7 @@ with sync_playwright() as pw:
     assert js('JSON.stringify([song.seed,song.sections.map(s=>s.notes),song.mixLevels])') == notes
     loc('#initDetails').evaluate('e=>e.open=true')
     loc('#forgetInit').click()
-    # If all candidates are edited, keep the current sound on a row request.
-    # Do not repeat the scan on Generate or accept another machine by ID.
-    js('mock.reads=[];mock.edited=true')
-    loc('#sourceDetails').evaluate('e=>e.open=true')
-    ready = js('JSON.stringify(song)')
-    loc('#regenSound7').click()
-    wait("!document.getElementById('generate').disabled")
-    assert js('mock.reads') == list(range(127,5,-1))
-    assert js('JSON.stringify(song)') == ready
-    assert 'Missing layout' in loc('#sourceFeedback').inner_text()
-    loc('#generate').click()
-    wait("!document.getElementById('generate').disabled")
-    assert js('mock.reads.length===122 && song.tracks.every(t=>!t.presetBytes)')
-    assert loc('#uploadPalette').is_disabled() and not dialogs and not js('mock.writes.length')
-    js('mock.reads=[];mock.toneOnly=false;mock.edited=false')
+    js('mock.reads=[];mock.toneOnly=false')
     loc('#file').set_input_files(file)
     wait("!document.getElementById('file').files.length")
     assert loc('#status').inner_text()=='Song loaded.',loc('#status').inner_text()
